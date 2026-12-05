@@ -16,12 +16,20 @@ Status as of 2026-12-05.
    First user: numeric constants (`BNUM`), 1.04x overall, GOTO 1.20x, ARITH
    1.09x.
 
-2. **HDB-DOS and DriveWire.** HDB-DOS's DriveWire routines are timed loops for
-   a 6809 at double speed. They fail in native mode and at turbo. Disk BASIC's
-   `DSKCON` is already wrapped to run at double speed at most. HDB-DOS could
-   get the same treatment (double speed and emulation mode during its I/O),
-   but that needs a reliable way to recognize HDB-DOS and its entry points,
-   and an HDB-DOS image to test with.
+2. **HDB-DOS and DriveWire: handled, partly untested.** HDB-DOS and FujiDOS
+   start DSKCON with `JMP >DSKCON2`. The boot recognizes that and routes it
+   through the same wrapper as Disk BASIC's DSKCON. During disk I/O the
+   machine now runs at double speed at most, in emulation mode, so the
+   serial-port DriveWire loops see the 6809 timing they were written for.
+   - Tested in XRoar: HDB-DOS (`hdbdw3bc3`) and FujiDOS over the Becker port
+     with fujinet-pc, at turbo and in native mode (`tests/dw.sh`).
+   - XRoar can't emulate the serial port as a DriveWire link, so the
+     bit-banger builds (`hdbdw3cc3`, FujiDOS's serial ROMs) need real
+     hardware.
+   - Not covered: DriveWire calls that skip DSKCON, such as FujiDOS's own
+     commands (`TIME$`, `DSKINI #`...), still run at full speed and in native
+     mode. FujiDOS's bit-banger code writes `$FFD9` itself. That sets double
+     speed, but leaves `SPD.NOW` saying turbo.
 
 3. **FujiDOS 6309 build.** Not started. `wdathing/fujidos-coco` is a fork of a
    public repository, so I have not pushed anything there.

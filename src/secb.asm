@@ -362,9 +362,27 @@ SC349           LDA         ,Y+             ; GET A PATCH BYTE
                 BNE         SC349           ; LOOP UNTIL DONE
                 RTS
 ; NEW: IF DSKCON (THROUGH THE VECTOR AT $C004) STARTS AS DISK BASIC'S DOES, WITH
-; PSHS U,Y,X,B,A AND LDA #$05, MAKE IT RUN NO FASTER THAN FAST (SEE DSKW)
+; PSHS U,Y,X,B,A AND LDA #$05, MAKE IT RUN NO FASTER THAN FAST, IN EMULATION
+; MODE (SEE DSKW).  HDB-DOS (AND FUJIDOS) START IT WITH JMP >DSKCON2, WHERE
+; PSHS U,Y,X,B,A AND LDA <DCDRV ARE: DSKW'S LDA #$05 DOES NO HARM BEFORE THAT LDA.
+; ITS DRIVEWIRE ROUTINES FOR THE SERIAL PORT ARE TIMED FOR A 6809 AT FAST SPEED.
 DSKPAT          LDX         DOSBAS+4        ; DSKCON
-                LDD         ,X
+                LDA         ,X
+                CMPA        #$7E            ; JMP?
+                BNE         DSKPT2
+                LDY         1,X             ; HDB-DOS'S DSKCON2?
+                LDD         ,Y
+                CMPD        #$3476          ; PSHS U,Y,X,B,A
+                BNE         DSKPT1
+                LDA         2,Y
+                CMPA        #$96            ; LDA <
+                BNE         DSKPT1
+                LEAY        2,Y
+                STY         >SPD.DSK        ; WHERE DSKW CONTINUES
+                LDD         #DSKW
+                STD         1,X             ; THE JMP GOES TO DSKW
+                RTS
+DSKPT2          LDD         ,X
                 CMPD        #$3476          ; PSHS U,Y,X,B,A
                 BNE         DSKPT1
                 LDD         2,X
@@ -3709,6 +3727,8 @@ SPDST1          CLRA                        ; NORMAL SPEED, EMULATION MODE...
                 BNE         SPDS1S
                 TST         >SPD.EMU        ; EMULATION MODE FOR FOREIGN CODE
                 BNE         SPDS1E
+                TST         >SPD.CAP        ; AND FOR DISK I/O (DRIVEWIRE'S TIMED LOOPS)
+                BNE         SPDS1E
                 LDA         >SPD.NAT        ; NATIVE MODE WANTED?
                 BEQ         SPDS1E
                 LDMD        #$01            ; NATIVE MODE
@@ -4113,7 +4133,7 @@ SPD.NOW         EQU         $FEE4           ; SPEED IN USE
 SPD.NAT         EQU         $FEE5           ; 6309 NATIVE MODE WANTED: 0 NO, 1 YES
 SPD.MD          EQU         $FEE6           ; 6309 MODE IN USE: 0 EMULATION, 1 NATIVE
 SPD.EMU         EQU         $FEE7           ; NESTED FOREIGN CODE CALLS IN PROGRESS
-SPD.CAP         EQU         $FEE8           ; NESTED NO-FASTER-THAN-FAST REQUESTS IN PROGRESS
+SPD.CAP         EQU         $FEE8           ; NESTED DISK I/O: NO FASTER THAN FAST, EMULATION MODE
 SPD.DSK         EQU         $FEE9           ; 2 BYTES: DSKCON+4, WHEN DSKPAT PATCHED DSKCON
 KEY.OK          EQU         $FEEB           ; NONZERO: KEYIN FOUND NO KEY DOWN AND THE KEY MEMORY CLEAR
 VC.TAB          EQU         $FE70           ; 64 BYTES: VARIABLE CACHE, 16 x (NAME, VALUE ADDRESS)

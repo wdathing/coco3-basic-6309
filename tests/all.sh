@@ -41,4 +41,11 @@ check "numparse" "14365" "$(ROM=$rom "$dir/run-bas.sh" "$dir/numparse.bas")"  # 
 keys="65 - - 65 255 - 98 66 - 66 94 13 64 66 - - BRK"  # the stock ROM's result
 check "keys" "$keys" "$(ROM=$rom "$dir/run-bas.sh" "$dir/keys.bas")"
 check "keys turbo" "$keys" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/keys.bas" -machine-opt gimez)"
+# DriveWire disk ROMs over the Becker port: only with a server up (see dw.sh)
+for cart in ${DWCARTS:-$HOME/toolshed/hdbdos/hdbdw3bc3.rom $HOME/Workspace/fujidos-coco/fujidos.rom}; do
+	[ -f "$cart" ] || continue
+	out=$("$dir/dw.sh" "$cart" "$rom" -machine-opt gimez)
+	if [ "$out" = SKIP ]; then echo "skip  dw $(basename "$cart") (no DriveWire server)"; continue; fi
+	check "dw $(basename "$cart") turbo" "BADS 0 OK 2 2 0 0 2 1 1 0" "$out"
+done
 exit $fail
