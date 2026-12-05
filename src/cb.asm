@@ -551,12 +551,11 @@ LA342           STA         ,X+             ; STORE CHARACTER TO SCREEN
 LA344           STX         CURPOS          ; SAVE CURRENT CHAR POSITION
                 CMPX        #VIDRAM+511     ; END OF SCREEN BUFFER?
                 BLS         LA35D           ; RETURN IF NO NEED TO SCROLL
-                LDX         #VIDRAM         ; TOP OF SCREEN
-; SCROLL THE SCREEN
-LA34E           LDD         32,X            ; GET TWO BYTES
-                STD         ,X++            ; MOVE THEM UP ONE ROW
-                CMPX        #VIDRAM+$1E0    ; AT THE LAST LINE?
-                BCS         LA34E           ; NO
+; NEW: SCROLL THE SCREEN WITH TFM, IN THE SAME BYTES (X ENDS AT THE LAST LINE)
+                LDD         #VIDRAM+32      ; FROM THE SECOND LINE
+LA34E           LDX         #VIDRAM         ; TO THE TOP OF THE SCREEN
+                LDW         #$1E0           ; 15 LINES
+                TFM         D+,X+
                 LDB         #$60            ; BLANK
                 JSR         >LA92D          ; BLANK LAST LINE
 LA35D           PULS        A,B,X,PC        ; RESTORE REGISTERS
