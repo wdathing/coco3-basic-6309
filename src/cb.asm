@@ -3745,49 +3745,42 @@ LB9C5           TSTB                        ;  CHECK EXPONENT OF FPA0
 LB9CD           TFR         A,B             ; PUT EXPONENT OF FPA1 INTO ACCB
                 TSTB                        ;  CHECK EXPONENT
                 BEQ         LBA3E           ; RETURN IF EXPONENT = 0 (ADDING 0 TO FPA0)
+; NEW: 6309 FLOATING POINT ADD, BIT FOR BIT THE SAME AS THE OLD CODE, WHICH SHIFTED
+; THE SMALLER NUMBER, T, RIGHT BIT BY BIT. HERE IT SHIFTS AS A 40-BIT MANTISSA:SUB
+; BYTE IN Q AND FPSBYT, THEN FADD4 (BELOW LBAD0) ADDS IT TO, OR SUBTRACTS IT FROM,
+; THE OTHER, U. AS BEFORE, T IS LEFT SHIFTED IN PLACE (COMPLEMENTED IF THE SIGNS
+; DIFFER), AND WITH EQUAL EXPONENTS THE OLD FPSBYT IS T'S SUB BYTE. USES W.
                 SUBB        FP0EXP          ; SUBTRACT EXPONENT OF FPA0 FROM EXPONENT OF FPA1
-                BEQ         LBA3F           ; BRANCH IF EXPONENTS ARE EQUAL
-; -----------------------------------------------------------------------------
-; -----------------------------------------------------------------------------
-                BCS         LB9E2           ; BRANCH IF EXPONENT FPA0 > FPA1
-; -----------------------------------------------------------------------------
-; -----------------------------------------------------------------------------
-                STA         FP0EXP          ; REPLACE FPA0 EXPONENT WITH FPA1 EXPONENT
-                LDA         FP1SGN          ; REPLACE FPA0 MANTISSA SIGN
-                STA         FP0SGN          ; WITH FPA1 MANTISSA SIGN
-                LDX         #FP0EXP         ; POINT X TO FPA0
-                NEGB                        ;  NEGATE DIFFERENCE OF EXPONENTS
-LB9E2           CMPB        #-8             ; TEST DIFFERENCE OF EXPONENTS
-                BLE         LBA3F           ; BRANCH IF DIFFERENCE OF EXPONENTS <= 8
-                CLRA                        ;  CLEAR OVERFLOW BYTE
-                LSR         1,X             ; SHIFT MS BYTE OF MANTISSA; BIT 7 = 0
-                JSR         >LBABA          ; GO SHIFT MANTISSA OF (X) TO THE RIGHT (B) TIMES
-LB9EC           LDB         RESSGN          ; GET SIGN FLAG
-                BPL         LB9FB           ; BRANCH IF FPA0 AND FPA1 SIGNS ARE THE SAME
-                COM         1,X             ; COMPLEMENT MANTISSA POINTED
-                COM         2,X             ; TO BY (X) THE
-                COM         3,X             ; ADCA BELOW WILL
-                COM         4,X             ; CONVERT THIS OPERATION
-                COMA                        ;  INTO A NEG (MANTISSA)
-                ADCA        #0              ; ADD ONE TO ACCA - COMA ALWAYS SETS THE CARRY FLAG
-; THE PREVIOUS TWO BYTES MAY BE REPLACED BY A NEGA
-
-; ADD MANTISSAS OF FPA0 AND FPA1, PUT RESULT IN FPA0
-LB9FB           STA         FPSBYT          ; SAVE FPA SUB BYTE
-                LDA         FPA0+3          ; ADD LS BYTE
-                ADCA        FPA1+3          ; OF MANTISSA
-                STA         FPA0+3          ; SAVE IN FPA0 LSB
-                LDA         FPA0+2          ; ADD NEXT BYTE
-                ADCA        FPA1+2          ; OF MANTISSA
-                STA         FPA0+2          ; SAVE IN FPA0
-                LDA         FPA0+1          ; ADD NEXT BYTE
-                ADCA        FPA1+1          ; OF MANTISSA
-                STA         FPA0+1          ; SAVE IN FPA0
-                LDA         FPA0            ; ADD MS BYTE
-                ADCA        FPA1            ; OF MANTISSA
-                STA         FPA0            ; SAVE IN FPA0
-                TSTB                        ;  TEST SIGN FLAG
-                BPL         LBA5C           ; BRANCH IF FPA0 & FPA1 SIGNS WERE ALIKE
+                LBEQ        FADD4           ; EQUAL: T IS FPA1, UNSHIFTED
+                BCS         FADDA           ; FPA0 IS BIGGER: SHIFT FPA1 BY -ACCB
+                STA         FP0EXP          ; FPA1 IS BIGGER: THE SUM TAKES ITS EXPONENT
+                LDA         FP1SGN          ; AND SIGN
+                STA         FP0SGN
+                LDX         #FP0EXP         ; AND T IS FPA0, SHIFTED BY ACCB
+                NEGB
+FADDA           NEGB                        ;  ACCB = BITS TO SHIFT
+                CMPB        #40             ; 40 OR MORE SHIFT IT OUT ALTOGETHER;
+                BLO         FADDB
+                LDB         #40             ; 40 WILL DO
+FADDB           TFR         B,A             ; WHOLE BYTES TO SHIFT IN ACCA
+                LSRA
+                LSRA
+                LSRA
+                ANDB        #7              ; AND BITS IN ACCB
+                PSHS        D
+                LDQ         1,X             ; T'S MANTISSA
+                CLR         FPSBYT          ; AND SUB BYTE
+                TST         ,S              ; WHOLE BYTES?
+                LBEQ        FADDC           ; NO
+FADDY           STF         FPSBYT          ; SHIFT WHOLE BYTES RIGHT
+                TFR         E,F
+                TFR         B,E
+                TFR         A,B
+                CLRA
+                DEC         ,S
+                BNE         FADDY
+                LBRA        FADDC           ; THEN BITS
+                FILL        $FF,$BA18-*
 LBA18           BCS         LBA1C           ; BRANCH IF POSITIVE MANTISSA
                 BSR         LBA79           ; NEGATE FPA0 MANTISSA
 ; NORMALIZE FPA0
@@ -3812,7 +3805,7 @@ LBA3A           STA         FP0EXP          ; ZERO OUT THE EXPONENT
 LBA3E           RTS
 LBA3F           BSR         LBAAE           ; SHIFT FPA0 MANTISSA TO RIGHT
                 CLRB                        ;  CLEAR CARRY FLAG
-                BRA         LB9EC
+                BRA         LBA3F           ; NEW: UNUSED SINCE THE 6309 ADD (WAS BRA LB9EC)
 ; SHIFT FPA0 LEFT ONE BIT UNTIL BIT 7
 ; OF MATISSA MS BYTE = 1
 LBA44           INCB                        ;  ADD ONE TO EXPONENT ACCUMULATOR
@@ -3905,55 +3898,39 @@ LBACA           BSR         LBB2F           ; MOVE PACKED FPA FROM (X) TO FPA1
 ; BE STORED IN VAB-VAE.
 LBAD0           JMP         FMUL            ; NEW: 6309 MULD VERSION (WAS LDA #0; STA FPA2; THE CODE BELOW IS UNUSED)
                 FCB         FPA2            ; LEFT OVER FROM STA FPA2
-                STA         FPA2+1
-                STA         FPA2+2
-                STA         FPA2+3
-                LDB         FPA0+3          ; GET LS BYTE OF FPA0
-                BSR         LBB00           ; MULTIPLY BY FPA1
-                LDB         FPSBYT          ; TEMPORARILY SAVE SUB BYTE 4
-                STB         VAE
-                LDB         FPA0+2          ; GET NUMBER 3 MANTISSA BYTE OF FPA0
-                BSR         LBB00           ; MULTIPLY BY FPA1
-                LDB         FPSBYT          ; TEMPORARILY SAVE SUB BYTE 3
-                STB         VAD
-                LDB         FPA0+1          ; GET NUMBER 2 MANTISSA BYTE OF FPA0
-                BSR         LBB00           ; MULTIPLY BY FPA1
-                LDB         FPSBYT          ; TEMPORARILY SAVE SUB BYTE 2
-                STB         VAC
-                LDB         FPA0            ; GET MS BYTE OF FPA0 MANTISSA
-                BSR         LBB02           ; MULTIPLY BY FPA1
-                LDB         FPSBYT          ; TEMPORARILY SAVE SUB BYTE 1
-                STB         VAB
-                JSR         >LBC0B          ; COPY MANTISSA FROM FPA2 TO FPA0
-                JMP         >LBA1C          ; NORMALIZE FPA0
-LBB00           BEQ         LBA97           ; SHIFT FPA2 ONE BYTE TO RIGHT
-LBB02           COMA                        ;  SET CARRY FLAG
-; MULTIPLY FPA1 MANTISSA BY ACCB AND
-; ADD PRODUCT TO FPA2 MANTISSA
-LBB03           LDA         FPA2            ; GET FPA2 MS BYTE
-                RORB                        ;  ROTATE CARRY FLAG INTO SHIFT COUNTER
-; DATA BIT INTO CARRY
-                BEQ         LBB2E           ; BRANCH WHEN 8 SHIFTS DONE
-                BCC         LBB20           ; DO NOT ADD FPA1 IF DATA BIT = 0
-                LDA         FPA2+3          ; ADD MANTISSA LS BYTE
-                ADDA        FPA1+3
-                STA         FPA2+3
-                LDA         FPA2+2          ; ADD MANTISSA NUMBER 3 BYTE
-                ADCA        FPA1+2
-                STA         FPA2+2
-                LDA         FPA2+1          ; ADD MANTISSA NUMBER 2 BYTE
-                ADCA        FPA1+1
-                STA         FPA2+1
-                LDA         FPA2            ; ADD MANTISSA MS BYTE
-                ADCA        FPA1
-LBB20           RORA                        ;  ROTATE CARRY INTO MS BYTE
-                STA         FPA2
-                ROR         FPA2+1          ; ROTATE FPA2 ONE BIT TO THE RIGHT
-                ROR         FPA2+2
-                ROR         FPA2+3
+FADDR           LSRD                        ; THE FLOATING POINT ADD, CONTINUED (SEE LB9C5):
+                RORW                        ;  SHIFT BITS RIGHT
                 ROR         FPSBYT
-                CLRA                        ;  CLEAR CARRY FLAG
-                BRA         LBB03           ; KEEP LOOPING
+FADDC           DEC         1,S
+                BPL         FADDR
+                LEAS        2,S
+                STQ         1,X             ; T, SHIFTED
+FADD4           LDB         RESSGN          ; SIGNS ALIKE?
+                BPL         FADDS           ; YES: ADD
+                LDQ         1,X             ; NO: U + ~T + 1 = U - T, AS THE OLD CODE,
+                COMD                        ;  WHICH LEFT T COMPLEMENTED
+                COMW
+                STQ         1,X
+                LDA         FPSBYT          ; THE SUB BYTE IS U'S (0) - T'S,
+                NEGA
+                STA         FPSBYT
+                CMPA        #1              ; CARRYING INTO THE MANTISSA IF IT IS 0
+                PSHS        X               ; FPA0 + FPA1 + CARRY: U AND T EITHER WAY ROUND
+                LDQ         FPA0
+                LDX         FPA1+2
+                ADCR        X,W
+                ADCD        FPA1
+                STQ         FPA0
+                PULS        X
+                JMP         LBA18           ; THE CARRY IS AS THE OLD CODE LEFT IT: NEGATE IF
+;                                             NEEDED, NORMALIZE
+FADDS           LDQ         FPA0            ; FPA0 + FPA1: U AND T EITHER WAY ROUND
+                ADDW        FPA1+2
+                ADCD        FPA1
+                STQ         FPA0            ; T'S SUB BYTE IS THE SUM'S
+                LDB         RESSGN          ; AS THE OLD CODE LEAVES IT (C KEPT)
+                JMP         LBA5C           ; ROUND, OR SHIFT BACK IF THE ADD OVERFLOWED
+                FILL        $FF,$BB2E-*
 LBB2E           RTS
 ; UNPACK A FP NUMBER FROM (X) TO FPA1
 LBB2F           LDD         1,X             ; GET TWO MSB BYTES OF MANTISSA FROM FPA POINTED TO BY X

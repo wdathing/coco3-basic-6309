@@ -1,6 +1,7 @@
 #!/bin/sh
-# Profile a snippet of BASIC: count the instructions executed by each ROM
-# routine (the nearest label before each address, from the ROM's listing).
+# Profile a snippet of BASIC: the time (emulator clock ticks) and instructions
+# spent in each ROM routine (the nearest label before each address, from the
+# ROM's listing), most time first.
 # Needs the gime-z xroar (machine-opt profile).
 #
 # usage: tests/profile.sh 'STATEMENTS' [ROM] [xroar options...]
@@ -27,15 +28,22 @@ for line in open(sys.argv[2], errors='replace'):
 labels.sort()
 addrs = [a for a, _ in labels]
 by = {}
-total = 0
+total = ttotal = 0
 for line in open(sys.argv[1]):
-    a, n = line.split()
-    a = int(a, 16); n = int(n)
-    total += n
+    a, n, t = line.split()
+    a = int(a, 16); n = int(n); t = int(t)
+    total += n; ttotal += t
     i = bisect.bisect_right(addrs, a) - 1
-    name = labels[i][1] if i >= 0 and a >= 0x8000 else 'RAM %04X' % (a & 0xff00)
-    by[name] = by.get(name, 0) + n
-print('%d instructions' % total)
-for name, n in sorted(by.items(), key=lambda x: -x[1])[:30]:
-    print('%8d %5.1f%%  %s' % (n, 100.0 * n / total, name))
+    if a < 0x8000 or 0xfe00 <= a < 0xff00:
+        name = 'RAM %04X' % (a & 0xfff0)     # program, vectors, constant RAM
+    elif 0xc000 <= a < 0xe000:
+        name = 'DOS %04X' % (a & 0xff00)     # the disk cart's ROM ($C000-$DFFF)
+    else:
+        name = labels[i][1] if i >= 0 else '?'
+    on, ot = by.get(name, (0, 0))
+    by[name] = (on + n, ot + t)
+print('%d instructions, %d ticks' % (total, ttotal))
+print('   time  instructions')
+for name, (n, t) in sorted(by.items(), key=lambda x: -x[1][1])[:30]:
+    print('%5.1f%% %8d %5.1f%%  %s' % (100.0 * t / ttotal, n, 100.0 * n / total, name))
 PY
