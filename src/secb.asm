@@ -3390,24 +3390,19 @@ SF82E           STD         ,X++            ; SAVE A SPACE CHARACTER AND ADVANCE
                 STD         ,X              ; SAVE AN UNDERLINED CHARACTER AS THE NEW CURSOR CHARACTER
                 PULS        A,B,PC
 ; SCROLL THE SCREEN
-SF854           PSHS        B,A
+; NEW: MOVE ROWS 1 TO ROWMAX-1 UP ONE ROW WITH TFM (40 OR 80 COLUMNS)
+SF854           PSHS        Y,B,A
                 LDX         #HRESSCRN       ; POINT TO THE START OF THE HI-RES TEXT SCREEN
-                LDA         >H.COLUMN       ; GET THE NUMBER OF CHARACTERS PER ROW
-                CMPA        #40             ; 40 CHARACTERS PER ROW?
-                BNE         SF86E           ; BRANCH IF 80 CHARACTERS PER ROW
-; SCROLL A 40 CHARACTER ROW
-SF860           LDD         2*40,X          ; GET A CHARACTER AND ATTRIBUTE FROM ONE ROW DOWN
-                STD         ,X++            ; AND MOVE THEM UP TO THE PRESENT ROW
-                CMPX        #HRESSCRN+(ROWMAX-1)*40*2 ; PAST THE END OF THE HI-RES TEXT SCREEN?
-                BCS         SF860           ; NO, KEEP MOVING CHARACTERS AND ATTRIBUTES
-SF86A           BSR         SF87B           ; FILL THE LAST ROW WITH SPACES
-                PULS        A,B,PC
-; SCROLL AN 80 CHARACTER SCREEN
-SF86E           LDD         80*2,X          ; GET A CHARACTER AND ATTRIBUTES FROM ONE ROW DOWN
-                STD         ,X++            ; AND MOVE THEM UP TO THE PRESENT ROW
-                CMPX        #HRESSCRN+(ROWMAX-1)*80*2 ; PAST THE END OF THE HI-RES TEXT SCREEN?
-                BCS         SF86E           ; NO, KEEP MOVING CHARACTERS AND ATTRIBUTES
-                BRA         SF86A
+                LDB         >H.COLUMN       ; GET THE NUMBER OF CHARACTERS PER ROW
+                ASLB                        ; TWO BYTES (CHARACTER, ATTRIBUTES) EACH: 80 OR 160
+                CLRA
+                LEAY        D,X             ; THE SECOND ROW
+                LDA         #ROWMAX-1       ; ROWS TO MOVE
+                MUL
+                TFR         D,W
+                TFM         Y+,X+           ; MOVE THEM UP; X ENDS AT THE LAST ROW
+                BSR         SF87B           ; FILL THE LAST ROW WITH SPACES
+                PULS        A,B,Y,PC
 ; FILL THE LAST ROW WITH SPACES
 SF87B           CLR         >H.CURSX        ; RESET THE COLUMN NUMBER TO ZERO
                 LDA         #ROWMAX-1       ; GET THE HIGHEST ROW NUMBER (ZERO IS LOWEST)

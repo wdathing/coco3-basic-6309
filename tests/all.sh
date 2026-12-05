@@ -33,4 +33,5 @@ check "speed command turbo" "0 0: 0 0 0  0 1: 0 0 1  1 0: 1 1 0  1 1: 1 1 1  2 0
 check "fp" "3050281 .235280828 257.577002 1 1.1111111E+09 2.14748366E+09 2.30258509 3.14159266" "$(ROM=$rom "$dir/run-bas.sh" "$dir/fp.bas")"
 check "hires" "$(cat "$res/hires-fixed.txt")" "$("$dir/hires.sh" "$rom")"
 check "hires turbo" "$(cat "$res/hires-fixed.txt")" "$("$dir/hires.sh" "$rom" -machine-opt gimez)"
+check "text" "$(cat "$res/text-stock.txt")" "$("$dir/text.sh" "$rom")"
 exit $fail
