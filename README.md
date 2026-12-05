@@ -1,3 +1,125 @@
+# CoCo 3 BASIC for the 6309
+
+`src/` builds a Color Computer 3 BASIC ROM for machines fitted with a Hitachi
+6309. It is Color BASIC, Extended Color BASIC and Super Extended BASIC 2.0 in
+one 32K image for the motherboard EPROM. Bring your own disk controller:
+Disk BASIC, HDB-DOS and FujiNet's FujiDOS all plug in as usual.
+
+It is a work in progress.
+
+## Building
+
+    cd src
+    make
+
+This needs [lwasm](http://lwtools.projects.l-w.ca). It writes
+`coco3-6309.rom` (NTSC) and `coco3-6309p.rom` (PAL), each 32K.
+
+## What is different
+
+**Speed.** At power-on the ROM switches to the fastest speed the machine has:
+turbo on a GIME-Z, otherwise double speed. It runs the 6309 in native mode.
+
+It drops back to normal speed while the cassette motor is on and while it
+prints or sends to the serial (bit-banger) port, which need normal-speed
+timing.
+
+Disk BASIC floppy access runs no faster than double speed, because it fails
+at turbo even on the stock ROM.
+
+`SPEED s[,n]` sets the speed and the CPU mode:
+
+| Argument | Values |
+|---|---|
+| `s` | 0 normal, 1 double, 2 turbo; anything faster than the machine has gives its fastest |
+| `n` | 1 native mode, 0 6809 emulation mode |
+
+A 6309 division by zero gives `?/0 ERROR`. An illegal instruction gives
+`?FC ERROR`.
+
+**Faster BASIC.** Measured in an emulator at the same clock speed as the
+stock ROM, BASIC runs about twice as fast. The speed-ups are:
+
+- floating point multiply and add with 6309 instructions
+- a quicker BREAK check before each statement
+- a cache for variable lookups
+- a cache for the line numbers of `GOTO`, `GOSUB` and `THEN`
+- `TFM` text scrolling
+- hi-res graphics: `HCLS` with stack blasting, solid lines and boxes a byte
+  at a time, and `HGET` and `HPUT` a row at a time
+
+Every result is bit for bit the same as the stock ROM's. The tests check
+this.
+
+| Test | Same clock as stock | At double speed, vs stock at normal | At turbo, vs stock at normal |
+|---|---|---|---|
+| GOTO | 2.01x | 4.0x | 6.5x |
+| FOR | 1.98x | 4.0x | 6.3x |
+| ARITH | 1.34x | 2.7x | 4.3x |
+| GOSUB | 2.99x | 6.0x | 9.6x |
+| STRING | 1.61x | 3.2x | 5.2x |
+| MATHFN | 2.55x | 5.1x | 8.2x |
+| ARRAY | 1.51x | 3.0x | 4.8x |
+| VARS | 2.36x | 4.7x | 7.6x |
+| PRINT32 | 1.47x | 3.0x | 4.7x |
+| PRINT80 | 1.65x | 3.3x | 5.3x |
+| LINE | 1.19x | 2.4x | 3.8x |
+| PCLS | 1.27x | 2.5x | 4.1x |
+| CIRCLE | 1.16x | 2.3x | 3.7x |
+| PAINT | 1.19x | 2.4x | 3.8x |
+| HCLS | 5.65x | 11.3x | 18.1x |
+| HLINE | 1.85x | 3.7x | 5.9x |
+| HBOX | 14.28x | 28.7x | 45.9x |
+| HCIRCLE | 1.60x | 3.2x | 5.1x |
+| HDRAW | 2.90x | 5.8x | 9.3x |
+| HPAINT | 1.18x | 2.4x | 3.8x |
+| HPUT | 2.69x | 5.4x | 8.7x |
+| HGET | 2.96x | 5.9x | 9.5x |
+| HPRINT | 1.23x | 2.5x | 4.0x |
+| **Overall** | **2.01x** | **4.0x** | **6.5x** |
+
+The figures are from `tests/bench.bas` (`tests/bench.sh`, `tests/compare.py`).
+The overall figure is the geometric mean.
+
+**Bug fixes.** See [BUGS.md](BUGS.md).
+
+## Compatibility
+
+- Disk ROMs and programs call into Color and Extended BASIC, so every
+  routine there is at its stock address. `tests/layout.sh` checks this.
+- Super Extended BASIC's routines have moved. Its RAM hooks and vectors
+  have not.
+- Some new code runs in 6309 native mode. The floating point routines and the
+  variable and line lookups use the W register without saving it, so
+  machine code that keeps something in W must save it before calling them.
+- The ROM uses parts of the constant RAM page that BASIC left free:
+
+  | Address | Use |
+  |---|---|
+  | `$FE70`-`$FED1` | the variable and line caches |
+  | `$FEE0`-`$FEEB` | speed and mode settings |
+
+## Testing
+
+`tests/all.sh` runs everything against the stock ROM's results. It covers:
+
+- BASIC results and screens
+- the bug fixes
+- cassette and disk I/O at each speed
+- the `SPEED` command
+- floating point
+- hi-res graphics and text
+- the keyboard and BREAK
+- variables
+- line numbers
+
+It needs an [XRoar](https://www.6809.org.uk/xroar/) built with GIME-Z
+emulation and a few test-only registers. That build isn't published yet.
+
+---
+
+# Original README
+
 
 ## TRS-80 Color Computer ROM source code
 
