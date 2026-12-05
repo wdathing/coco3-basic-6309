@@ -374,7 +374,8 @@ SC355           FCB         $03              ; NUMBER OF BYTES TO PATCH (JUST JM
                 JMP         >SHOWDM20        ; SHOW STARTUP MESSAGE DISK BASIC 2.0
 ; NEW: FIND THE FASTEST SPEED AND SET IT. COUNT LOOPS OVER ONE VIDEO FIELD AT
 ; FAST SPEED, THEN AFTER ASKING FOR TURBO: A GIME-Z RUNS ABOUT 1.6 TIMES AS MANY.
-SPDDET          LDA         #1
+SPDDET          CLR         >KEY.OK         ; KEY MEMORY NOT KNOWN TO BE CLEAR
+                LDA         #1
                 STA         SAMREG+25       ; FAST SPEED (ANY VALUE BUT $5A)
                 BSR         SPDFLD          ; COUNT LOOPS IN ONE FIELD
                 PSHS        X
@@ -3764,9 +3765,26 @@ KEYFST          LDU         #PIA0           ; THE INSTRUCTION REPLACED
                 BNE         KEYFS1          ; YES: SCAN
                 INCA                        ; $01: THE STROBE THE FULL SCAN LEAVES
                 STA         2,U             ; (NINE ROTATES OF $FF)
+                STA         >KEY.OK         ; THE KEY MEMORY IS CLEAR
                 CLRA                        ; NO KEY; Z SET
                 PULS        B,X,U,PC
-KEYFS1          JMP         LA1C6           ; THE FULL SCAN
+KEYFS1          CLR         >KEY.OK         ; THE FULL SCAN MAY CHANGE THE KEY MEMORY
+                JMP         LA1C6           ; THE FULL SCAN
+; BASIC'S BREAK CHECK BEFORE EVERY STATEMENT (LADEB) CALLS THIS FOR KEYIN: WHILE
+; THE KEY MEMORY IS KNOWN TO BE CLEAR, NO ROW DOWN IS ALL KEYFST NEEDS TO SEE,
+; AND THAT NEEDS NO REGISTERS SAVED.
+BRKFST          TST         >KEY.OK         ; KEY MEMORY CLEAR?
+                BEQ         BRKFS1          ; NOT KNOWN: KEYIN
+                CLR         >PIA0+2         ; STROBE EVERY COLUMN
+                LDA         >PIA0           ; READ THE ROWS
+                ORA         #$80            ; NOT THE JOYSTICK COMPARATOR
+                INCA                        ; ALL UP?
+                BNE         BRKFS1          ; NO: KEYIN
+                INCA                        ; $01, AS KEYIN LEAVES THE STROBE
+                STA         >PIA0+2
+                CLRA                        ; NO KEY; Z SET
+                RTS
+BRKFS1          JMP         KEYIN
 ; RUN FOREIGN CODE IN EMULATION MODE UNTIL THE MATCHING EMUOFF
 EMUON           PSHS        CC,A
                 INC         >SPD.EMU
@@ -3893,6 +3911,7 @@ SPD.MD          EQU         $FEE6           ; 6309 MODE IN USE: 0 EMULATION, 1 N
 SPD.EMU         EQU         $FEE7           ; NESTED FOREIGN CODE CALLS IN PROGRESS
 SPD.CAP         EQU         $FEE8           ; NESTED NO-FASTER-THAN-FAST REQUESTS IN PROGRESS
 SPD.DSK         EQU         $FEE9           ; 2 BYTES: DSKCON+4, WHEN DSKPAT PATCHED DSKCON
+KEY.OK          EQU         $FEEB           ; NONZERO: KEYIN FOUND NO KEY DOWN AND THE KEY MEMORY CLEAR
 INT.FLAG        EQU         $FEED           ; INTERRUPT VALID FLAG. 0=NOT VALID, $55=VALID
 
 INT.JUMP        EQU         $FEEE

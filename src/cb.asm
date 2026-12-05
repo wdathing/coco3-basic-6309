@@ -2021,7 +2021,7 @@ LADE8           STX         DATPTR          ; SAVE NEW DATA POINTER
                 RTS
 
 ; BREAK CHECK
-LADEB           JSR         >KEYIN1         ; GET A KEYSTROKE ENTRY
+LADEB           JSR         >BRKFST         ; GET A KEYSTROKE ENTRY (NEW: WAS KEYIN1, SEE BRKFST)
                 BEQ         LADFA           ; RETURN IF NO INPUT
 LADF0           JMP         >ALINK15        ; CoCo 3 patch 15: BREAK CHECK
                 NOP
