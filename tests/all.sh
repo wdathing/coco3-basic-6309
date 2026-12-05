@@ -34,4 +34,7 @@ check "fp" "3050281 .235280828 257.577002 1 1.1111111E+09 2.14748366E+09 2.30258
 check "hires" "$(cat "$res/hires-fixed.txt")" "$("$dir/hires.sh" "$rom")"
 check "hires turbo" "$(cat "$res/hires-fixed.txt")" "$("$dir/hires.sh" "$rom" -machine-opt gimez)"
 check "text" "$(cat "$res/text-stock.txt")" "$("$dir/text.sh" "$rom")"
+keys="65 - - 65 255 - 98 66 - 66 94 13 64 66 - - BRK"  # the stock ROM's result
+check "keys" "$keys" "$(ROM=$rom "$dir/run-bas.sh" "$dir/keys.bas")"
+check "keys turbo" "$keys" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/keys.bas" -machine-opt gimez)"
 exit $fail

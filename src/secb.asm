@@ -3742,6 +3742,31 @@ FMULM           ADDW        VAB
                 ADDD        #1
                 STD         FPA2
 FMULM1          RTS
+; KEYIN'S QUICK CHECK. BASIC SCANS THE KEYBOARD BEFORE EVERY STATEMENT FOR BREAK;
+; THE FULL SCAN IS A THIRD OF A FOR LOOP'S TIME. IF NO ROW IS DOWN WITH EVERY
+; COLUMN STROBED AND THE KEY MEMORY HAS NO KEY DOWN EITHER, THE FULL SCAN WOULD
+; ONLY LEAVE THE SAME KEY MEMORY, STROBE $01 AND 'NO KEY': DO THAT DIRECTLY.
+KEYFST          LDU         #PIA0           ; THE INSTRUCTION REPLACED
+                CLR         2,U             ; STROBE EVERY COLUMN
+                LDA         ,U              ; READ THE ROWS
+                ORA         #$80            ; NOT THE JOYSTICK COMPARATOR
+                INCA                        ; ALL UP ($FF)?
+                BNE         KEYFS1          ; NO: SCAN
+                LDD         KEYBUF          ; WAS ANY KEY DOWN LAST TIME?
+                ANDA        KEYBUF+2
+                ANDB        KEYBUF+3
+                ANDA        KEYBUF+4
+                ANDB        KEYBUF+5
+                ANDA        KEYBUF+6
+                ANDB        KEYBUF+7
+                ANDR        B,A
+                INCA
+                BNE         KEYFS1          ; YES: SCAN
+                INCA                        ; $01: THE STROBE THE FULL SCAN LEAVES
+                STA         2,U             ; (NINE ROTATES OF $FF)
+                CLRA                        ; NO KEY; Z SET
+                PULS        B,X,U,PC
+KEYFS1          JMP         LA1C6           ; THE FULL SCAN
 ; RUN FOREIGN CODE IN EMULATION MODE UNTIL THE MATCHING EMUOFF
 EMUON           PSHS        CC,A
                 INC         >SPD.EMU

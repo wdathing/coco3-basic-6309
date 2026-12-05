@@ -326,8 +326,8 @@ KEYIN1          JMP         >KEYIN
 
 
 KEYIN           PSHS        U,X,B           ; SAVE REGISTERS
-                LDU         #PIA0           ; POINT U TO PIA0
-                LDX         #KEYBUF         ; POINT X TO KEYBOARD MEMORY BUFFER
+                JMP         KEYFST          ; NEW: QUICK CHECK FOR NO KEYS (WAS LDU #PIA0)
+LA1C6           LDX         #KEYBUF         ; POINT X TO KEYBOARD MEMORY BUFFER
                 CLRA                        ;  CLEAR CARRY FLAG, SET COLUMN COUNTER (ACCA)
                 DECA                        ;  TO $FF
                 PSHS        X,A             ; SAVE COLUMN CTR & 2 BLANK (X REG) ON STACK
