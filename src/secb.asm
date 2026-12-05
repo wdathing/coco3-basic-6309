@@ -375,6 +375,8 @@ SC355           FCB         $03              ; NUMBER OF BYTES TO PATCH (JUST JM
 ; NEW: FIND THE FASTEST SPEED AND SET IT. COUNT LOOPS OVER ONE VIDEO FIELD AT
 ; FAST SPEED, THEN AFTER ASKING FOR TURBO: A GIME-Z RUNS ABOUT 1.6 TIMES AS MANY.
 SPDDET          CLR         >KEY.OK         ; KEY MEMORY NOT KNOWN TO BE CLEAR
+                CLR         >VC.VT          ; NO VARIABLE TABLE IS AT 0: EMPTY THE CACHE AT FIRST USE
+                CLR         >VC.VT+1
                 LDA         #1
                 STA         SAMREG+25       ; FAST SPEED (ANY VALUE BUT $5A)
                 BSR         SPDFLD          ; COUNT LOOPS IN ONE FIELD
@@ -3785,6 +3787,59 @@ BRKFST          TST         >KEY.OK         ; KEY MEMORY CLEAR?
                 CLRA                        ; NO KEY; Z SET
                 RTS
 BRKFS1          JMP         KEYIN
+; VARIABLE LOOKUP (REPLACES THE SEARCH AT LB38B): BASIC SEARCHED THE VARIABLE TABLE
+; FROM THE START EVERY TIME. A SIMPLE VARIABLE DOES NOT MOVE WHILE VARTAB DOES NOT,
+; SO A CACHE ENTRY (NAME, VALUE ADDRESS) IS GOOD IF VARTAB IS THE SAME AS WHEN THE
+; CACHE WAS EMPTIED, THE ADDRESS IS BELOW ARYTAB AND THE NAME BEFORE IT IS STILL
+; THE ONE WANTED: CLEAR, NEW, EDITS AND NEW VARIABLES NEED NOTHING MORE. USES W.
+VCLOOK          CLR         ARYDIS          ; RESET THE ARRAY DISABLE FLAG
+                LDD         VARTAB
+                CMPD        >VC.VT          ; SAME VARIABLE TABLE?
+                BEQ         VCLK1
+                STD         >VC.VT          ; NO: EMPTY THE CACHE
+                LDX         #VC.TAB
+VCLK0           CLR         ,X+
+                CMPX        #VC.TAB+64
+                BNE         VCLK0
+VCLK1           LDD         VARNAM          ; HASH THE NAME: 1ST + 2 x 2ND + STRING BIT
+                LSLB
+                ADCR        B,A
+                ANDA        #15
+                LSLA
+                LSLA
+                LDX         #VC.TAB
+                LEAX        A,X             ; THE ENTRY
+                PSHS        X
+                LDD         VARNAM
+                CMPD        ,X              ; THIS NAME?
+                BNE         VCSRCH
+                LDX         2,X             ; ITS VALUE
+                CMPX        ARYTAB          ; STILL A VARIABLE?
+                BHS         VCSRCH
+                CMPD        -2,X            ; STILL THIS ONE?
+                BNE         VCSRCH
+                LEAS        2,S
+                STX         VARPTR          ; AS LB3DC
+                RTS
+VCSRCH          LDX         VARTAB          ; SEARCH THE TABLE
+                LDW         ARYTAB
+                CMPR        X,W
+                BEQ         VCNEW           ; EMPTY
+VCSR1           CMPD        ,X              ; THIS ONE?
+                BEQ         VCFND
+                LEAX        7,X             ; NEXT
+                CMPR        X,W             ; END?
+                BNE         VCSR1
+VCNEW           LEAS        2,S             ; NOT FOUND: MAKE IT (OR RETURN ZERO)
+                JMP         LB3AB
+VCFND           LEAX        2,X             ; THE VALUE
+                TFR         X,W
+                PULS        X               ; THE CACHE ENTRY
+                STD         ,X              ; NAME
+                STW         2,X             ; AND VALUE ADDRESS
+                TFR         W,X
+                STX         VARPTR          ; AS LB3DC
+                RTS
 ; RUN FOREIGN CODE IN EMULATION MODE UNTIL THE MATCHING EMUOFF
 EMUON           PSHS        CC,A
                 INC         >SPD.EMU
@@ -3912,6 +3967,8 @@ SPD.EMU         EQU         $FEE7           ; NESTED FOREIGN CODE CALLS IN PROGR
 SPD.CAP         EQU         $FEE8           ; NESTED NO-FASTER-THAN-FAST REQUESTS IN PROGRESS
 SPD.DSK         EQU         $FEE9           ; 2 BYTES: DSKCON+4, WHEN DSKPAT PATCHED DSKCON
 KEY.OK          EQU         $FEEB           ; NONZERO: KEYIN FOUND NO KEY DOWN AND THE KEY MEMORY CLEAR
+VC.TAB          EQU         $FE70           ; 64 BYTES: VARIABLE CACHE, 16 x (NAME, VALUE ADDRESS)
+VC.VT           EQU         $FEB0           ; 2 BYTES: VARTAB WHEN THE CACHE WAS EMPTIED
 INT.FLAG        EQU         $FEED           ; INTERRUPT VALID FLAG. 0=NOT VALID, $55=VALID
 
 INT.JUMP        EQU         $FEEE

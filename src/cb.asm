@@ -2830,8 +2830,8 @@ LB385           STB         VARNAM+1        ; SAVE 2ND CHARACTER IN VARNAM+1
 ; DONT SEARCH FOR VARIABLES IN THE ARRAYS
                 SUBA        #'('            ; IS THIS AN ARRAY VARIABLE?
                 LBEQ        LEVARYV         ; BRANCH IF IT IS
-                CLR         ARYDIS          ; RESET THE ARRAY DISABLE FLAG
-                LDX         VARTAB          ; POINT X TO THE START OF VARIABLES
+                JMP         VCLOOK          ; NEW: CACHED LOOKUP (WAS CLR ARYDIS; LDX VARTAB;
+                FCB         VARTAB          ; LDD VARNAM - THE SEARCH BELOW IS UNUSED)
                 LDD         VARNAM          ; GET VARIABLE IN QUESTION
 LB395           CMPX        ARYTAB          ; COMPARE X TO THE END OF VARIABLES
                 BEQ         LB3AB           ; BRANCH IF END OF VARIABLES

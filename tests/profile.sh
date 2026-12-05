@@ -6,6 +6,7 @@
 #
 # usage: tests/profile.sh 'STATEMENTS' [ROM] [xroar options...]
 #   e.g. tests/profile.sh 'FORI=1TO2000:NEXT' src/coco3-6309.rom
+#   SETUP  statements to run first, not profiled (e.g. variables to create)
 dir=$(dirname "$0")
 code=$1; shift
 rom=${1:-$dir/../src/coco3-6309.rom}; [ $# -gt 0 ] && shift
@@ -13,6 +14,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cat > "$tmp/p.bas" <<BAS
 10 CLEAR1000,&H6FFF:A=1:B=2:C=3:D\$="HELLO":DIMA(100)
+15 ${SETUP:-REM}
 20 POKE&HFF74,1:$code:POKE&HFF74,0
 900 M=&H7000:POKEM,82:POKEM+1,83:POKEM+2,76:POKEM+3,84:POKEM+4,47
 920 POKE&H7FF0,32:POKE&H7FF1,254:EXEC&H7FF0
