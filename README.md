@@ -90,7 +90,8 @@ The overall figure is the geometric mean.
 - Super Extended BASIC's routines have moved. Its RAM hooks and vectors
   have not.
 - HDB-DOS's DriveWire transfers are timed loops and fail in native mode and at
-  turbo. Use `SPEED 1,0` for now.
+  turbo. `SPEED 1,0` (double speed, emulation mode) should suit it, but that is
+  untested.
 - Some new code runs in 6309 native mode. The floating point routines and the
   variable and line lookups use the W register without saving it, so
   machine code that keeps something in W must save it before calling them.
