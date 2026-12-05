@@ -809,7 +809,8 @@ LA53B           JMP         >LA7E9          ; GO TURN OFF TAPE DECK
 EXEC            BEQ         LA545           ; BRANCH IF NO ARGUMENT
                 JSR         >LB73D          ; EVALUATE ARGUMENT - ARGUMENT RETURNED IN X
                 STX         EXECJP          ; STORE X TO EXEC JUMP ADDRESS
-LA545           JMP         [EXECJP]        ; GO DO IT
+LA545           JMP         EXECW           ; NEW: GO DO IT, IN EMULATION MODE (WAS JMP [EXECJP])
+                FCB         EXECJP&$FF      ; LEFT OVER FROM JMP [EXECJP]
 ; BREAK CHECK
 LA549           JSR         >RVEC11         ; HOOK INTO RAM
                 LDA         DEVNUM          ; GET DEVICE NUMBER

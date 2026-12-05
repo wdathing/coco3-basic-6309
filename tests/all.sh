@@ -1,0 +1,30 @@
+#!/bin/sh
+# Run every test against the new ROM and compare with the expected results.
+# usage: tests/all.sh [ROM]       (default: src/coco3-6309.rom)
+dir=$(dirname "$0")
+rom=${1:-$dir/../src/coco3-6309.rom}
+res=$dir/results
+fail=0
+check() {  # NAME EXPECTED ACTUAL
+	if [ "$2" = "$3" ]; then echo "ok    $1"
+	else echo "FAIL  $1"; echo "  want: $2"; echo "  got:  $3"; fail=1; fi
+}
+# Regression: same results and screens as the stock ROM, at each speed.
+for sp in slow boot; do
+	for gz in "" "-machine-opt gimez"; do
+		snap=$(mktemp --suffix=.sna)
+		out=$( (SPEED=$sp ROM=$rom SNAP=$snap "$dir/run-bas.sh" "$dir/regress.bas" $gz | tr ' ' '\n' | grep -v '^$'; python3 -I "$dir/screens.py" "$snap") )
+		rm -f "$snap"
+		check "regress $sp $gz" "$(cat "$res/regress-stock.txt")" "$out"
+	done
+done
+check "bugs" "$(cat "$res/bugs-fixed.txt")" "$(ROM=$rom "$dir/run-bas.sh" "$dir/bugs.bas")"
+check "tape fast" "LOADED 1 1 0 0 1" "$("$dir/tape.sh" "$rom")"
+check "tape turbo" "LOADED 2 2 0 0 2" "$("$dir/tape.sh" "$rom" -machine-opt gimez)"
+check "disk fast" "BADS 0 FREE 64 OK 1 1 0 0 1 1 1 0" "$("$dir/disk.sh" "$rom")"
+check "disk turbo" "BADS 0 FREE 64 OK 2 2 0 0 2 1 1 0" "$("$dir/disk.sh" "$rom" -machine-opt gimez)"
+sp=$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/speed.bas" | sed 's/ LOOP [0-9]* SOUND [0-9]*//')
+check "speed fast" "1 1 0 0 1 1 1 0 0 1 EXECMD 0 USRMD 0 USR 5 AFTER 1 0 ILL 4 1 DIV 10 1" "$sp"
+sp=$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/speed.bas" -machine-opt gimez | sed 's/ LOOP [0-9]* SOUND [0-9]*//')
+check "speed turbo" "2 2 0 0 2 1 1 0 0 2 EXECMD 0 USRMD 0 USR 5 AFTER 1 0 ILL 4 1 DIV 10 1" "$sp"
+exit $fail

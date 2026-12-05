@@ -199,6 +199,7 @@ SC0F6           LDX         #DOSBAS         ; POINT TO THE END OF THE COLOR BASI
                 LDY         #DOSBAS         ; POINT TO THE START OF THE DISK BASIC ROM
                 BSR         SC1AA           ; COPY ROM INTO RAM
                 LBSR        SC322           ; PATCH DISK BASIC
+                LBSR        DSKPAT          ; NEW: CAP DSKCON'S SPEED
 SC137           CLR         SAMREG+30       ; ENABLE ROM MODE
                 LDA         #COCO+MMUEN+MC3+MC1
                 STA         INIT0           ; ENABLE 32K INTERNAL ROM
@@ -350,6 +351,22 @@ SC349           LDA         ,Y+             ; GET A PATCH BYTE
                 DECB                        ;  DECREMENT THE PATCH COUNTER
                 BNE         SC349           ; LOOP UNTIL DONE
                 RTS
+; NEW: IF DSKCON (THROUGH THE VECTOR AT $C004) STARTS AS DISK BASIC'S DOES, WITH
+; PSHS U,Y,X,B,A AND LDA #$05, MAKE IT RUN NO FASTER THAN FAST (SEE DSKW)
+DSKPAT          LDX         DOSBAS+4        ; DSKCON
+                LDD         ,X
+                CMPD        #$3476          ; PSHS U,Y,X,B,A
+                BNE         DSKPT1
+                LDD         2,X
+                CMPD        #$8605          ; LDA #$05
+                BNE         DSKPT1
+                LEAY        4,X
+                STY         >SPD.DSK        ; WHERE DSKW CONTINUES
+                LDA         #$7E            ; JMP
+                STA         ,X
+                LDD         #DSKW
+                STD         1,X
+DSKPT1          RTS
 ; DISK BASIC ROM PATCHES (COPYRIGHT MESSAGE)
 SC351           FCB         $03              ; NUMBER OF BYTES TO PATCH (JUST JMP INSTRUCTION BELOW)
                 JMP         >SHOWDM21        ; SHOW STARTUP MESSAGE DISK BASIC 2.1
@@ -377,6 +394,8 @@ SPDDET          LDA         #1
                 INCA                        ; TURBO
 SPDDT1          STA         >SPD.MAX
                 STA         >SPD.CUR
+                LDA         #1
+                STA         >SPD.NAT        ; 6309 NATIVE MODE
                 JMP         SPDCLR          ; NO SLOW-DOWNS; SET THE SPEED (ABSOLUTE: THIS CODE RUNS AT $4000)
 ; COUNT LOOPS UNTIL THE NEXT FIELD SYNC (PIA0 CB1 FLAG); RETURN THE COUNT IN X
 SPDFLD          LDA         PIA0+2          ; CLEAR THE FIELD SYNC FLAG
@@ -396,7 +415,7 @@ INTIMAGE        FCB         $55             ; VALIDITY FLAG (INTERRUPT VECTORS V
                 LBRA        (INTIMAGE+1)-(INT.JUMP)+FRQVEC
                 LBRA        (INTIMAGE+1)-(INT.JUMP)+IRQVEC
                 LBRA        (INTIMAGE+1)-(INT.JUMP)+SWIVEC
-                LBRA        (INTIMAGE+1)-(INT.JUMP)+NMIVEC
+                LBRA        (INTIMAGE+1)-(INT.JUMP)+NMISHM ; NEW: NATIVE MODE SHIM, THEN NMIVEC
 
 ENDMOVE         EQU         *               ; THE END OF THE DATA THAT'S COPIED TO RAM
 
@@ -681,9 +700,18 @@ SE18B           SUBA        #$29            ; SUBTRACT OUT THE FIRST ENHANCED FU
                 BRA         ALINK3
 ; BASIC 2.0 COMMAND PROCESSING ROUTINE ENTRY POINT PATCH ENTERED FROM $8150
 ALINK4          CMPA        #$E2            ; TOKEN NUMBER OF FIRST ENHANCED BASIC COMMAND
-                BCS         SE19A           ; BRANCH IF LESS THAN ENHANCED TOKEN
+                BCS         SE199           ; BRANCH IF LESS THAN ENHANCED TOKEN
                 CMPA        #$F8            ; COMPARE TO THE HIGHEST ENHANCED BASIC TOKEN
                 BLS         SE19E           ; BRANCH IF ENHANCED BASIC TOKEN
+                BRA         SE19A
+SE199           CMPA        #$DC            ; NEW: DISK BASIC'S DSKINI OR BACKUP?
+                BLO         SE19A
+                CMPA        #$DD
+                LBLS        DSKCMD          ; RUN THEM NO FASTER THAN FAST
+                CMPA        #$E1            ; NEW: DISK BASIC'S DOS (BOOT OS-9)?
+                BNE         SE19A
+                LBSR        EMUON           ; FOREIGN CODE: EMULATION MODE
+                CMPA        #$E1            ; RESTORE THE FLAGS
 SE19A           JMP         [COMVEC+23]     ; GO TO DISK BASIC'S COMMAND HANDLER
 SE19E           SUBA        #$E2            ; SUBTRACT OUT THE NON-ENHANCED BASIC TOKENS
                 LDX         #COMDIS20       ; POINT X TO ENHANCED BASIC'S COMMAND DISPATCH TABLE
@@ -3469,14 +3497,35 @@ SFA06           PULS        B               ; GET THE NEW ATTRIBUTE BYTE FROM TH
 ; SPD.SLO COUNTS THE NESTED SLOW-DOWNS AND SPD.CAS IS SET WHILE THE CASSETTE
 ; MOTOR IS ON. BOTH ARE RESET AT THE OK PROMPT AND BY ANY ERROR.
 ; ALL THESE ROUTINES PRESERVE EVERY REGISTER, CC INCLUDED.
-; SET THE SPEED THE STATE CALLS FOR
+; THE 6309 RUNS IN NATIVE MODE WHEN SPD.NAT ASKS FOR IT, EXCEPT DURING A SLOW-DOWN
+; (CYCLE COUNTS DIFFER IN NATIVE MODE) AND WHILE FOREIGN CODE RUNS: EXEC, USR AND
+; DOS COUNT IN SPD.EMU, AS THE CODE THEY CALL MAY EXPECT 6809 INTERRUPT FRAMES.
+; SPD.MD TELLS THE NMI SHIM WHICH MODE IS IN USE, AS MD CANNOT BE READ.
+; SET THE SPEED AND MODE THE STATE CALLS FOR
 SPDSET          PSHS        CC,A
-SPDST1          CLRA                        ; NORMAL SPEED...
+SPDST1          CLRA                        ; NORMAL SPEED, EMULATION MODE...
                 TST         >SPD.SLO        ; ...IF SOMETHING WANTS IT SLOW
-                BNE         SPDST2
+                BNE         SPDS1S
                 TST         >SPD.CAS        ; ...OR THE CASSETTE MOTOR IS ON
-                BNE         SPDST2
-                LDA         >SPD.CUR        ; OTHERWISE THE SPEED ASKED FOR
+                BNE         SPDS1S
+                TST         >SPD.EMU        ; EMULATION MODE FOR FOREIGN CODE
+                BNE         SPDS1E
+                LDA         >SPD.NAT        ; NATIVE MODE WANTED?
+                BEQ         SPDS1E
+                LDMD        #$01            ; NATIVE MODE
+                STA         >SPD.MD
+                BRA         SPDS1C
+SPDS1E          LDMD        #$00            ; EMULATION MODE
+                CLR         >SPD.MD
+SPDS1C          LDA         >SPD.CUR        ; THE SPEED ASKED FOR
+                TST         >SPD.CAP        ; BUT NO FASTER THAN FAST...
+                BEQ         SPDST2
+                CMPA        #1              ; ...DURING FLOPPY DISK I/O
+                BLS         SPDST2
+                LDA         #1
+                BRA         SPDST2
+SPDS1S          LDMD        #$00            ; EMULATION MODE
+                CLR         >SPD.MD
 SPDST2          STA         >SPD.NOW        ; THE SPEED IN USE
                 BEQ         SPDST4          ; BRANCH IF NORMAL
                 STA         >SAMREG+25      ; FAST: ANY VALUE BUT $5A ($01 OR $02 HERE)
@@ -3502,13 +3551,81 @@ SPDCLR          PSHS        CC,A
                 CLRA
                 STA         >SPD.SLO
                 STA         >SPD.CAS
+                STA         >SPD.EMU
+                STA         >SPD.CAP
                 BRA         SPDST1
+; NO FASTER THAN FAST UNTIL THE MATCHING CAPOFF: DISK BASIC'S FLOPPY CODE TIMES
+; THE 1793 CONTROLLER WITH INSTRUCTIONS AND FAILS AT TURBO SPEED
+CAPON           PSHS        CC,A
+                INC         >SPD.CAP
+                LBRA        SPDST1
+CAPOFF          PSHS        CC,A
+                TST         >SPD.CAP
+                LBEQ        SPDST1
+                DEC         >SPD.CAP
+                LBRA        SPDST1
+; DSKCON, WHEN IT IS DISK BASIC'S (SEE DSKPAT): REPLACES ITS FIRST TWO INSTRUCTIONS
+DSKW            BSR         CAPON
+                BSR         DSKW1
+                BRA         CAPOFF
+DSKW1           PSHS        U,Y,X,B,A       ; THE INSTRUCTIONS REPLACED
+                LDA         #$05
+                JMP         [SPD.DSK]       ; THE REST OF DSKCON
+; DSKINI AND BACKUP (DISK BASIC COMMANDS) RUN CAPPED TOO
+DSKCMD          BSR         CAPON
+                JSR         [COMVEC+23]     ; DISK BASIC'S COMMAND HANDLER
+                BRA         CAPOFF
+; RUN FOREIGN CODE IN EMULATION MODE UNTIL THE MATCHING EMUOFF
+EMUON           PSHS        CC,A
+                INC         >SPD.EMU
+                LBRA        SPDST1
+EMUOFF          PSHS        CC,A
+                TST         >SPD.EMU
+                LBEQ        SPDST1
+                DEC         >SPD.EMU
+                LBRA        SPDST1
+; EXEC: CALL THE PROGRAM IN EMULATION MODE (REPLACES LA545'S JMP [EXECJP])
+EXECW           BSR         EMUON
+                JSR         [EXECJP]
+                BRA         EMUOFF
+; USR: CALL THE ROUTINE IN EMULATION MODE (REPLACES L892C'S FIRST TWO INSTRUCTIONS)
+USRW            BSR         EMUON
+                BSR         USRW1
+                BRA         EMUOFF
+USRW1           JSR         L891C           ; THE INSTRUCTIONS REPLACED
+                LDX         ,X
+                JMP         L892C+4         ; ITS RTS CALLS THE ROUTINE, WHICH RETURNS TO USRW
+; NMI IN NATIVE MODE. THE DISK ROMS' NMI HANDLERS STORE A NEW RETURN ADDRESS AT
+; 10,S, WHERE THE 6809 STACKS PC; THE 6309 IN NATIVE MODE STACKS E AND F TOO, SO
+; THAT IS U. GIVE THE HANDLER A COPY OF THE FRAME WHOSE PC RETURNS HERE AND WHOSE
+; U HOLDS THE REAL RETURN ADDRESS: IF THE HANDLER CHANGES IT, WE GET THE CHANGE.
+NMISHM          TST         >SPD.MD         ; NATIVE MODE?
+                BNE         NMISH1          ; YES
+                JMP         NMIVEC          ; NO: THE FRAME IS THE 6809 ONE
+NMISH1          TFR         S,X             ; THE FRAME: CC,A,B,E,F,DP,X,Y,U,PC
+                LEAS        -14,S           ; ROOM FOR THE COPY
+                TFR         S,Y
+                LDW         #14
+                TFM         X+,Y+           ; COPY THE FRAME (THE REGISTERS ARE IN IT)
+                LDD         14+12,S         ; THE REAL RETURN ADDRESS
+                STD         10,S            ; GOES WHERE THE HANDLER LOOKS FOR PC
+                LDD         #NMISH2
+                STD         12,S            ; THE COPY RETURNS TO NMISH2
+                JMP         NMIVEC          ; THE HANDLER, IN RAM
+NMISH2          STU         12,S            ; THE (MAYBE NEW) RETURN ADDRESS; U IS IN THE FRAME
+                RTI
+; 6309 TRAP: ILLEGAL INSTRUCTION OR DIVISION BY ZERO. REPORT IT AS A BASIC ERROR
+; (THE ERROR HANDLER RESETS THE STACK AND THE MODE).
+TRAPH           ANDCC       #$AF            ; THE TRAP MASKED IRQ AND FIRQ; ON ERR GOTO WOULD LEAVE THEM SO
+                BITMD       #$80            ; DIVISION BY ZERO? (MD BIT 7; BIT 6 IS ILLEGAL INSTRUCTION)
+                LBNE        LBC06           ; ?/0 ERROR
+                JMP         LB44A           ; ?FC ERROR
 ; DELAY WHILE X COUNTS DOWN TO ZERO, AT NORMAL SPEED (REPLACES LA7D3)
 DELAYW          TST         >SPD.NOW        ; ALREADY AT NORMAL SPEED?
                 BEQ         DLYRAW          ; YES: THE PLAIN LOOP
-                BSR         SLOWDN
+                LBSR        SLOWDN
                 BSR         DLYRAW
-                BRA         SPDRST          ; RETURNS WITH X = 0 AND Z SET, AS LA7D3 DID
+                LBRA        SPDRST          ; RETURNS WITH X = 0 AND Z SET, AS LA7D3 DID
 ; THE ORIGINAL DELAY LOOP, AT WHATEVER SPEED IS SET
 DLYRAW          LEAX        -1,X
                 BNE         DLYRAW
@@ -3518,26 +3635,26 @@ CASONW          PSHS        A
                 LDA         #1
                 STA         >SPD.CAS
                 PULS        A
-                BSR         SPDSET
+                LBSR        SPDSET
                 LDA         PIA1+1          ; THE INSTRUCTION REPLACED
                 JMP         LA7CA+3
 ; CASSETTE MOTOR OFF (REPLACES LA7E9'S ANDCC #$AF AND LDA PIA1+1)
 CASOFW          CLR         >SPD.CAS
-                BSR         SPDSET
+                LBSR        SPDSET
                 ANDCC       #$AF            ; THE INSTRUCTIONS REPLACED
                 LDA         PIA1+1
                 JMP         LA7E9+5
 ; LINE PRINTER (BIT BANGER) OUTPUT (REPLACES LA2BF'S PSHS AND ORCC)
-PRNTW           BSR         SLOWDN
+PRNTW           LBSR        SLOWDN
                 BSR         PRNTW1
-                BRA         SPDRST
+                LBRA        SPDRST
 PRNTW1          PSHS        X,B,A,CC        ; THE INSTRUCTIONS REPLACED
                 ORCC        #$50
                 JMP         LA2C3
 ; SOUND (REPLACES SOUND'S FIRST TWO INSTRUCTIONS)
-SOUNDW          BSR         SLOWDN
+SOUNDW          LBSR        SLOWDN
                 BSR         SOUNDW1
-                BRA         SPDRST
+                LBRA        SPDRST
 SOUNDW1         JSR         LA942           ; THE INSTRUCTIONS REPLACED
                 STB         SNDTON
                 JMP         SOUND+4
@@ -3579,6 +3696,11 @@ SPD.MAX         EQU         $FEE1           ; FASTEST SPEED THIS MACHINE HAS
 SPD.SLO         EQU         $FEE2           ; NESTED SLOW-DOWNS IN PROGRESS
 SPD.CAS         EQU         $FEE3           ; NONZERO WHILE THE CASSETTE MOTOR IS ON
 SPD.NOW         EQU         $FEE4           ; SPEED IN USE
+SPD.NAT         EQU         $FEE5           ; 6309 NATIVE MODE WANTED: 0 NO, 1 YES
+SPD.MD          EQU         $FEE6           ; 6309 MODE IN USE: 0 EMULATION, 1 NATIVE
+SPD.EMU         EQU         $FEE7           ; NESTED FOREIGN CODE CALLS IN PROGRESS
+SPD.CAP         EQU         $FEE8           ; NESTED NO-FASTER-THAN-FAST REQUESTS IN PROGRESS
+SPD.DSK         EQU         $FEE9           ; 2 BYTES: DSKCON+4, WHEN DSKPAT PATCHED DSKCON
 INT.FLAG        EQU         $FEED           ; INTERRUPT VALID FLAG. 0=NOT VALID, $55=VALID
 
 INT.JUMP        EQU         $FEEE
@@ -3595,7 +3717,7 @@ INT.NMI         EQU         $FEFD
                 ERROR       "resident Super Extended BASIC runs past $FE00"
                 ENDC
                 FILL        $FF,$FFF0-*
-                FDB         $0000           ; 6309 TRAP VECTOR (ILLEGAL INSTRUCTION, DIVISION BY ZERO)
+                FDB         TRAPH           ; 6309 TRAP VECTOR (ILLEGAL INSTRUCTION, DIVISION BY ZERO)
                 FDB         INT.SWI3
                 FDB         INT.SWI2
                 FDB         INT.FIRQ

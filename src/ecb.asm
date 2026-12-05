@@ -1100,8 +1100,8 @@ L8927           LDX         USRADR          ; GET ADDRESS OF STORAGE LOCs FOR US
                 ABX                         ;  ADD OFFSET TO START ADDRESS OF STORAGE LOCs
                 RTS
 ; PROCESS A USR CALL
-L892C           BSR         L891C           ; GET STORAGE LOC OF EXEC ADDRESS FOR USR N
-                LDX         ,X              ; GET EXEC ADDRESS AND
+L892C           JMP         USRW            ; NEW: IN EMULATION MODE (WAS BSR L891C; LDX ,X)
+                FCB         $84             ; LEFT OVER FROM LDX ,X
                 PSHS        X               ; PUSH IT ONTO STACK
                 JSR         >LB262          ; SYNTAX CHECK FOR ( & EVALUATE EXPR
                 LDX         #FP0EXP         ; POINT X TO FPA0
