@@ -27,7 +27,10 @@ case ${SPEED:-slow} in
 	*) echo "bad SPEED" >&2; exit 2 ;;
 esac
 set -- -c /dev/null -rompath "$HOME/.xroar/roms" -machine coco3h -machine-opt benchclock "$@"
-[ -n "$ROM" ] && set -- "$@" -extbas "$ROM"
+# xroar finds the BASIC routines it hooks to type into BASIC through a symbol
+# table picked by ROM checksum; romsyms (gime-z branch) gives ours the stock
+# CoCo 3 table, valid while the known entry points stay where they are.
+[ -n "$ROM" ] && set -- "$@" -extbas "$(realpath "$ROM")" -machine-opt romsyms=coco3
 # Mark RAM with "BASE" at $7000, so readsnap.py can find RAM in the snapshot.
 base='CLEAR200,\&H6FFF:POKE\&H7000,66:POKE\&H7001,65:POKE\&H7002,83:POKE\&H7003,69:'
 # Traps: the program's end at $7FF0, or BASIC's OK prompt ($AC76) after the

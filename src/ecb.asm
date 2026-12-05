@@ -81,7 +81,8 @@ L8031           STU         ,X++            ; STORE FC ERROR AT USR ADDRESSES
                 CMPX        DOSBAS          ; COMPARE TO DISK ROM ADDRESS
                 LBEQ        DOSBAS+2        ; BRANCH IF DISK BASIC EXISTS
                 ANDCC       #$AF            ; ENABLE INTERRUPTS
-L80B2           LDX         #L80E6+1        ; POINT TO SIGN ON MESSAGE
+L80B2           JMP         >ALINK12        ; CoCo 3 patch 12: EX BASIC'S COPYRIGHT MESSAGE
+; WAS:           LDX         #L80E6+1        ; POINT TO SIGN ON MESSAGE
                 JSR         STRINOUT        ; DISPLAY IT
 L80B8           LDX         #XBWMST         ; GET EXBAS WARM START (RESET) VECTOR
                 STX         RSTVEC          ; SAVE IT
@@ -89,7 +90,7 @@ L80B8           LDX         #XBWMST         ; GET EXBAS WARM START (RESET) VECTO
 ; EXBAS WARM START ENTRY POINT
 ; -----------------------------------------------------------------------------
 ; -----------------------------------------------------------------------------
-XBWMST          FCB         $ff
+XBWMST          NOP                         ; CoCo 3 patch 1: ENABLE EXTENDED BASIC WARM START CODE
 ; -----------------------------------------------------------------------------
 ; -----------------------------------------------------------------------------
 
@@ -148,7 +149,7 @@ L8101           FCC         "COPR. 1982, 1986 BY TANDY  " ; COPYRIGHT YEAR
 
 L811C           FCB         CR
 L811D           FCC         "UNDER LICENSE FROM MICROSOFT"
-L8139           FCB         CR,CR,0
+L8139           FCB         CR,0,0          ; CoCo 3 patch 13: ONE CR FEWER
 ; EXBAS COMMAND INTERPRETATION LOOP
 L813C           CMPA        #$CB            ; $CB IS LARGEST EX BASIC COMMAND TOKEN
                 BHI         L8148           ; BRANCH IF > LARGEST TOKEN
@@ -159,7 +160,9 @@ L8148           CMPA        #$FF            ; CHECK FOR SECONDARY TOKEN
                 BEQ         L8154           ; BRANCH IF IT IS SECONDARY
                 CMPA        #$CD            ; LARGEST EXBAS TOKEN
                 BLS         L8165           ; SYNTAX ERROR FOR USING & FN
-L8150           JMP         [COMVEC+23]     ; GO TO DISK BASIC RESERVED WORD HANDLER
+L8150           JMP         >ALINK4         ; CoCo 3 patch 4: COMMAND INTERPRETATION LOOP
+                NOP
+; WAS:           JMP         [COMVEC+23]     ; GO TO DISK BASIC RESERVED WORD HANDLER
 L8154           JSR         GETNCH          ; GET AN INPUT CHARACTER FROM BASIC
                 CMPA        #$90            ; TOKEN FOR MID$
                 LBEQ        L86D6           ; BRANCH IF MID$
@@ -170,7 +173,9 @@ L8165           JMP         >LB277          ; SYNTAX ERROR
 ; EXBAS SECONDARY COMMAND HANDLER
 L8168           CMPB        #2*33           ; 80+33 IS LARGEST EXBAS SECONDARY COMMAND
                 BLS         L8170           ; BRANCH IF LEGITIMATE EXBAS SECONDARY TOKEN
-L816C           JMP         [COMVEC+28]     ; GO TO DISK BASIC SECONDARY COMMAND HANDLER
+L816C           JMP         >ALINK5         ; CoCo 3 patch 5: SECONDARY COMMAND HANDLER
+                NOP
+; WAS:           JMP         [COMVEC+28]     ; GO TO DISK BASIC SECONDARY COMMAND HANDLER
 L8170           SUBB        #2*20           ; SUBTRACT OUT 20 BASIC SECONDARY COMMANDS
                 CMPB        #2*8            ; HEX$ TOKEN
                 BHI         L817D           ; BRANCH IF > HEX$
@@ -935,12 +940,15 @@ L87DF           INC         $06,S           ; INCREMENT SEARCH POSITION
                 BRA         L87BE           ; KEEP LOOKING FOR A MATCH
 ; ASCII TO FLOATING POINT CONVERSION RAM HOOK
 XVEC19          CMPA        #'&'
-L87E7           BNE         L8845           ; RETURN IF NOT HEX OR OCTAL VARIABLE
+L87E7           BNE         L87EE           ; RETURN IF NOT HEX OR OCTAL VARIABLE; CoCo 3 patch 10
                 LEAS        $02,S           ; PURGE RETURN ADDRESS FROM STACK
 ; PROCESS A VARIABLE PRECEEDED BY A & (&H,&O)
-L87EB           CLR         FPA0+2          ; CLEAR BOTTOM TWO
-                CLR         FPA0+3          ; BYTES OF FPA0
-                LDX         #FPA0+2         ; BYTES 2,3 OF FPA0 = (TEMPORARY ACCUMULATOR)
+; PATCHES 6-11 CHANGE THE WAY AN & VARIABLE IS PROCESSED: SUPER EXTENDED BASIC
+; ALLOWS ALL FOUR BYTES OF FPA0, SO &H VALUES UP TO $FFFFFFFF
+L87EB           BRA         L8837           ; CoCo 3 patch 7: CLEAR ALL FOUR BYTES FIRST
+                NOP
+L87EE           RTS
+L87EF           LDX         #FPA0+1         ; BYTES 1-3 OF FPA0 = (TEMPORARY ACCUMULATOR)
                 JSR         GETNCH          ; GET A CHARACTER FROM BASIC
                 CMPA        #'O'            ; OCTAL VALUE?
                 BEQ         L880A           ; YES
@@ -954,10 +962,10 @@ L8800           CMPA        #'8'
                 BSR         L8834           ; ADD DIGIT TO TEMPORARY ACCUMULATOR
 ; EVALUATE AN &O VARIABLE
 L880A           JSR         GETNCH          ; GET A CHARACTER FROM BASIC
-L880C           BLO         L8800           ; BRANCH IF NUMERIC
+L880C           BRA         L8843           ; CoCo 3 patch 8: WAS BLO L8800 (BRANCH IF NUMERIC)
 L880E           CLR         FPA0            ; CLEAR 2 HIGH ORDER
                 CLR         FPA0+1          ; BYTES OF FPA0
-                CLR         VALTYP          ; SET VARXABLE TYPE TO NUMERIC
+L8812           CLR         VALTYP          ; SET VARXABLE TYPE TO NUMERIC
                 CLR         FPSBYT          ; ZERO OUT SUB BYTE OF FPA0
                 CLR         FP0SGN          ; ZERO OUT MANTISSA SIGN OF FPA0
                 LDB         #$A0            ; SET EXPONENT OF FPA0
@@ -967,22 +975,21 @@ L880E           CLR         FPA0            ; CLEAR 2 HIGH ORDER
 L881F           JSR         GETNCH          ; GET A CHARACTER FROM BASIC
                 BLO         L882E           ; BRANCH IF NUMERIC
                 JSR         >LB3A2          ; SET CARRY IF NOT ALPHA
-L8826           BLO         L880E           ; BRANCH IF NOT ALPHA OR NUMERIC
+L8826           BCS         L883F           ; BRANCH IF NOT ALPHA OR NUMERIC; CoCo 3 patch 9
                 CMPA        #'G'            ; CHECK FOR LETTERS A-F
                 BCC         L880E           ; BRANCH IF >= G (ILLEGAL HEX LETTER)
                 SUBA        #'A'-('9'+1)    ; SUBTRACT ASCII DIFFERENCE BETWEEN A AND 9
 L882E           LDB         #$04            ; BASE 16 DIGIT MULTIPLIER = 2**4
                 BSR         L8834           ; ADD DIGIT TO TEMPORARY ACCUMULATOR
                 BRA         L881F           ; KEEP EVALUATING VARIABLE
-L8834           ASL         $01,X           ; MULTIPLY TEMPORARY
-                ROL         ,X              ; ACCUMULATOR BY TWO
-                LBCS        LBA92           ; OV' OVERFLOW ERROR
-                DECB                        ;  DECREMENT SHIFT COUNTER
-                BNE         L8834           ; MULTIPLY TEMPORARY ACCUMULATOR AGAIN
-L883F           SUBA        #'0'            ; MASK OFF ASCII
-                ADDA        $01,X           ; ADD DIGIT TO TEMPORARY
-                STA         $01,X           ; ACCUMULATOR AND SAVE IT
-L8845           RTS
+L8834           JMP         >ALINK6A        ; CoCo 3 patch 6: ADD DIGIT TO TEMPORARY ACCUMULATOR
+L8837           CLR         FPA0+1
+                CLR         FPA0+2
+                CLR         FPA0+3
+                BRA         L87EF
+L883F           CLR         FPA0
+                BRA         L8812
+L8843           JMP         >ALINK6B
 ; EXPRESSION EVALUATION RAM HOOK
 XVEC15          PULS        U               ; PULL RETURN ADDRESS AND SAVE IN U REGISTER
                 CLR         VALTYP          ; SET VARIABLE TYPE TO NUMERIC
@@ -1001,7 +1008,7 @@ L8862           STX         CHARAD          ; RESTORE BASICS INPUT POINTER
                 JMP         ,U              ; RETURN TO CALLING ROUTINE
 L8866           LDX         CURLIN          ; GET CURRENT LINE NUMBER
                 LEAX        $01,X           ; IN DIRECT MODE?
-L886A           BNE         L8845           ; RETURN IF NOT IN DIRECT MODE
+L886A           BNE         L87EE           ; RETURN IF NOT IN DIRECT MODE; CoCo 3 patch 11
                 LDB         #2*11           ; ILLEGAL DIRECT STATEMENT ERROR
 L886E           JMP         >LAC46          ; PROCESS ERROR
 ; DEF
@@ -3054,7 +3061,8 @@ L96EC           STA         GRPRAM          ; =CONSTANT OFFSET OF $600
                 STA         ENDGRP          ; SET END OF GRAPHICS PAGE TO $C00
                 LDX         TXTTAB          ; GET START OF PROGRAM
                 CLR         -1,X            ; CLEAR ONE BYTE JUST BEFORE PROGRAM
-L9703           JMP         >LAD19          ; GO DO A NEW
+L9703           JMP         >ALINK14        ; CoCo 3 patch 14: END OF GRAPHICS INITIALIZATION
+; WAS:           JMP         >LAD19          ; GO DO A NEW
 ; TABLE OF HOW MANY BYTES/GRAPHIC ROW AND HOW MUCH RAM
 ; FOR ONE HI RES SCREEN FOR THE PMODES. ROWS FIRST,
 ; BYTES (IN 256 BYTE BLOCKS) SECOND.

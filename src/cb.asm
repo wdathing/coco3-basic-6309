@@ -287,10 +287,12 @@ LA199           DEC         BLKCNT          ; CURSOR BLINK DELAY
 LA1AB           LDX         #DEBDEL         ; CURSOR BLINK DELAY
 LA1AE           JMP         >LA7D3          ; DELAY WHILE X DECREMENTS TO ZERO
 ; BLINK CURSOR WHILE WAITING FOR A KEYSTROKE
-LA1B1           PSHS        X,B             ; SAVE REGISTERS
-LA1B3           BSR         LA199           ; GO DO CURSOR
-                BSR         KEYIN           ; GO CHECK KEYBOARD
-                BEQ         LA1B3           ; LOOP IF NO KEY DOWN
+LA1B1           JMP         $A0CE           ; CoCo 3 patch 24: CURSOR BLINK
+                NOP
+                NOP
+                NOP
+                NOP
+                NOP
 LA1B9           LDB         #$60            ; BLANK
                 STB         [CURPOS]        ; BLANK CURRENT CURSOR CHAR ON SCREEN
 LA1BF           PULS        B,X,PC
@@ -517,8 +519,8 @@ LA302           LDX         LPTBTD          ; GET BAUD RATE
 LA305           LDX         LPTLND          ; PRINTER CARRIAGE RETURN DELAY
                 JMP         >LA7D3          ; DELAY ON DECREMENTING X
 ; PUT A CHARACTER ON THE SCREEN
-LA30A           PSHS        X,B,A           ; SAVE REGISTERS
-                LDX         CURPOS          ; POINT X TO CURRENT CHARACTER POSITION
+LA30A           JMP         L8C36+1         ; CoCo 3 patch 22: PUT A CHARACTER ON THE SCREEN
+                FCB         $88             ; LEFT OVER FROM 'LDX CURPOS'; UNUSED
 LA30E           CMPA        #BS             ; IS IT BACKSPACE?
                 BNE         LA31D           ; NO
                 CMPX        #VIDRAM         ; AT TOP OF SCREEN?
@@ -588,7 +590,8 @@ LA384           COM         PRTDEV          ; SET TO $FF FOR CASSETTE
 ; THIS IS THE ROUTINE THAT GETS AN INPUT LINE FOR BASIC
 ; EXIT WITH BREAK KEY: CARRY = 1
 ; EXIT WITH ENTER KEY: CARRY = 0
-LA38D           JSR         >CLRSCRN        ; CLEAR SCREEN
+LA38D           JMP         >ALINK27        ; CoCo 3 patch 27: GET A BASIC INPUT LINE
+; WAS:           JSR         >CLRSCRN        ; CLEAR SCREEN
 LA390           JSR         >RVEC12         ; HOOK INTO RAM
                 CLR         IKEYIM          ; RESET BREAK CHECK KEY TEMP KEY STORAGE
                 LDX         #LINBUF+1       ; INPUT LINE BUFFER
@@ -615,8 +618,8 @@ LA3B8           DECB                        ;  DEC CHAR CTR
                 LDA         #BS             ; BACKSPACE?
                 JSR         >PUTCHR         ; SEND TO CONSOLE OUT (SCREEN)
                 BRA         LA3B8           ; KEEP GOING
-LA3C2           CMPA        #3              ; BREAK KEY?
-                ORCC        #1              ; SET CARRY FLAG
+LA3C2           JMP         >ALINK16        ; CoCo 3 patch 16: CHECK FOR BREAK KEY ON LINE INPUT
+                NOP
 LA3C6           BEQ         LA3CD           ; BRANCH IF BREAK KEY DOWN
 LA3C8           CMPA        #CR             ; ENTER KEY?
                 BNE         LA3D9           ; NO
@@ -1363,7 +1366,8 @@ LA909           INCB                        ;  ACCB=0 FOR NO COLOR, =1 T0 8 OTHE
 LA90A           JSR         >LA5E8          ; CONVERT ACCB TO FLOATING POINT
 LA90D           JMP         >LB267          ; SYNTAX CHECK FOR )
 ; CLS
-CLS             JSR         >RVEC22         ; HOOK INTO RAM
+CLS             JMP         L8C36+16        ; CoCo 3 patch 23: 'CLS' ROUTINE
+; WAS:           JSR         >RVEC22         ; HOOK INTO RAM
 LA913           BEQ         CLRSCRN         ; BRANCH IF NO ARGUMENT
                 JSR         >LB70B          ; CALCULATE ARGUMENT, RETURN VALUE IN ACCB
                 CMPB        #8              ; VALID ARGUMENT?
@@ -1784,7 +1788,8 @@ LAC37           ADDD        #STKBUF         ; ADD STACK BUFFER - ROOM FOR STACK?
                 BCS         LAC32           ; YES - NO ERROR
 LAC44           LDB         #6*2            ; OUT OF MEMORY ERROR
 ; ERROR SERVICING ROUTINE
-LAC46           JSR         >RVEC16         ; HOOK INTO RAM
+LAC46           JMP         >ALINK20        ; CoCo 3 patch 20: ERROR SERVICING ROUTINE
+; WAS:           JSR         >RVEC16         ; HOOK INTO RAM
 LAC49           JSR         >RVEC17         ; HOOK INTO RAM
                 JSR         >LA7E9          ; TURN OFF CASSETTE
                 JSR         >LA974          ; DISABLE ANA MUX
@@ -1803,7 +1808,8 @@ LAC68           JSR         >LB99C          ; PRINT MESSAGE POINTED TO BY X
                 BEQ         LAC73           ; BRANCH IF DIRECT MODE
                 JSR         >LBDC5          ; PRINT IN ****
 ; THIS IS THE MAIN LOOP OF BASIC WHEN IN DIRECT MODE
-LAC73           JSR         >LB95C          ; MOVE CURSOR TO START OF LINE
+LAC73           JMP         >ALINK21        ; CoCo 3 patch 21: MAIN LOOP IN THE DIRECT MODE
+; WAS:           JSR         >LB95C          ; MOVE CURSOR TO START OF LINE
 LAC76           LDX         #LABEE-1        ; POINT X TO OK, CR MESSAGE
                 JSR         >LB99C          ; PRINT OK, CR
 LAC7C           JSR         >LA390          ; GO GET AN INPUT LINE
@@ -1911,8 +1917,8 @@ LAD33           LDX         #STRSTK         ; RESET STRING STACK POINTER TO
                 LDS         FRETOP          ; RESTORE STACK POINTER
                 CLR         ,-S             ; PUT A ZERO BYTE ON STACK - TO CLEAR ANY RETURN OF
 ; FOR/NEXT DATA FROM THE STACK
-LAD3F           CLR         OLDPTR          ; RESET CONT ADDRESS SO YOU
-                CLR         OLDPTR+1        ; CANT CONTINUE
+LAD3F           JMP         >ALINK19        ; CoCo 3 patch 19: END OF 'NEW' COMMAND
+                NOP
 LAD43           CLR         ARYDIS          ; CLEAR THE ARRAY DISABLE FLAG
                 JMP         ,X              ; RETURN TO CALLING ROUTINE - THIS IS NECESSARY
 ; SINCE THE STACK WAS RESET
@@ -2018,8 +2024,8 @@ LADE8           STX         DATPTR          ; SAVE NEW DATA POINTER
 ; BREAK CHECK
 LADEB           JSR         >KEYIN1         ; GET A KEYSTROKE ENTRY
                 BEQ         LADFA           ; RETURN IF NO INPUT
-LADF0           CMPA        #3              ; CONTROL C? (BREAK)
-                BEQ         STOP            ; YES
+LADF0           JMP         >ALINK15        ; CoCo 3 patch 15: BREAK CHECK
+                NOP
 LADF4           CMPA        #$13            ; CONTROL S? (PAUSE)
                 BEQ         LADFB           ; YES
                 STA         IKEYIM          ; SAVE KEYSTROKE IN INKEY IMAGE
@@ -2208,7 +2214,8 @@ LAF39           JSR         GETCCH          ; GET CURRENT INPUT CHARACTER
                 LBCS        LAEA4           ; BRANCH TO GOTO IF NUMERIC CHARACTER
                 JMP         >LADC6          ; RETURN TO MAIN INTERPRETATION LOOP
 ; ON
-ON              JSR         >LB70B          ; EVALUATE EXPRESSION
+ON              JMP         >ALINK18        ; CoCo 3 patch 18: 'ON' COMMAND
+; WAS:           JSR         >LB70B          ; EVALUATE EXPRESSION
 LAF45           LDB         #$81            ; TOKEN FOR GO
                 JSR         >LB26F          ; SYNTAX CHECK FOR GO
                 PSHS        A               ; SAVE NEW TOKEN (TO,SUB)
@@ -2344,7 +2351,8 @@ LB02F           JSR         >LB9AF          ; SEND A "?" TO CONSOLE OUT
 LB035           JSR         >LA390          ; GO READ IN A BASIC LINE
                 BCC         LB03F           ; BRANCH IF ENTER KEY ENDED ENTRY
                 LEAS        4,S             ; PURGE TWO RETURN ADDRESSES OFF THE STACK
-LB03C           JMP         >LAE11          ; GO DO A STOP IF BREAK KEY ENDED LINE ENTRY
+LB03C           JMP         >ALINK17        ; CoCo 3 patch 17: INPUT RESPONDS TO ON BRK
+; WAS:           JMP         >LAE11          ; GO DO A STOP IF BREAK KEY ENDED LINE ENTRY
 LB03F           LDB         #2*23           ; INPUT PAST END OF FILE ERROR
                 TST         CINBFL          ; CHECK FOR MORE CHARACTERS IN CONSOLE IN BUFFER
                 BNE         LAFDC           ; IE ERROR IF EMPTY
@@ -3473,8 +3481,8 @@ LB7E6           LDU         #COMVEC-10      ; FIRST DO COMMANDS
                 LDA         ,X+             ; GET SECONDARY TOKEN
                 LEAU        5,U             ; BUMP IT UP TO SECONDARY FUNCTIONS
 LB7F1           ANDA        #$7F            ; MASK OFF BIT 7 OF TOKEN
-LB7F3           LEAU        10,U            ; MOVE TO NEXT COMMAND TABLE
-                TST         ,U              ; IS THIS TABLE ENABLED?
+LB7F3           JMP         >ALINK3         ; CoCo 3 patch 3: UNCRUNCH A TOKEN
+                FCB         $C4             ; LEFT OVER FROM 'TST ,U'; UNUSED
                 BEQ         LB7E0           ; NO - ILLEGAL TOKEN
 LB7F9           SUBA        ,U              ; SUBTRACT THE NUMBER OF TOKENS FROM THE CURRENT TOKEN NUMBER
                 BPL         LB7F3           ; BRANCH IF TOKEN NOT IN THIS TABLE
@@ -3594,7 +3602,8 @@ LB8CE           CMPB        #$82            ; REM TOKEN?
                 BEQ         LB87C           ; YES
 LB8D2           BRA         LB85A           ; GO PROCESS MORE INPUT CHARACTERS
 ; CHECK FOR A SECONDARY TOKEN
-LB8D4           LDU         #COMVEC-5       ; NOW DO SECONDARY FUNCTIONS
+LB8D4           JMP         >ALINK2         ; CoCo 3 patch 2: CRUNCH A TOKEN
+; WAS:           LDU         #COMVEC-5       ; NOW DO SECONDARY FUNCTIONS
 LB8D7           COM         V41             ; TOGGLE THE TOKEN FLAG
                 BNE         LB89B           ; BRANCH IF NOW CHECKING SECONDARY COMMANDS
 ; THIS CODE WILL PROCESS INPUT DATA WHICH CANNOT BE CRUNCHED AND SO
@@ -3620,7 +3629,8 @@ PRINT           BEQ         LB958           ; BRANCH IF NO ARGUMENT
                 RTS
 LB8FE           CMPA        #'@'            ; CHECK FOR PRINT @
                 BNE         LB907           ; NOT PRINT @
-LB902           JSR         >LA554          ; MOVE CURSOR TO PROPER PRINT LOCATION
+LB902           JMP         >ALINK25        ; CoCo 3 patch 25: PRINT @ COMMAND
+; WAS:           JSR         >LA554          ; MOVE CURSOR TO PROPER PRINT LOCATION
 LB905           BRA         LB911           ; GO PRINT THE DATA
 LB907           CMPA        #'#'            ; CHECK FOR PRINT NUMBER
                 BNE         LB918           ; NOT PRINT#
@@ -3662,7 +3672,8 @@ LB954           JSR         GETCCH          ; GET CURRENT INPUT CHARACTER
                 BNE         LB91D           ; BRANCH IF NOT END OF LINE
 LB958           LDA         #CR             ; SEND A CR TO
                 BRA         LB9B1           ; CONSOLE OUT
-LB95C           JSR         >LA35F          ; SET UP TAB WIDTH, ZONE ETC
+LB95C           JMP         >ALINK26        ; CoCo 3 patch 26
+; WAS:           JSR         >LA35F          ; SET UP TAB WIDTH, ZONE ETC
 LB95F           BEQ         LB958           ; BRANCH IF WIDTH = ZERO
                 LDA         DEVPOS          ; GET PRINT POSITION
                 BNE         LB958           ; BRANCH IF NOT AT START OF LINE

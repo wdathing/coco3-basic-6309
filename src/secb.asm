@@ -193,19 +193,8 @@ SC0F1           LDA         #BLOCK7.0       ; GET BACK BLOCK 7.0
 SC0F6           LDX         #DOSBAS         ; POINT TO THE END OF THE COLOR BASIC ROM
                 LDY         #EXBAS          ; POINT TO START OF EXTENDED BASIC
                 LBSR        SC1AA           ; MOVE COLOR AND EXTENDED BASIC ROM TO RAM
-; PATCH COLOR AND EXTENDED BASIC
-                LEAY        PATCHTAB,PCR    ; POINT Y TO THE PATCH TABLE
-                LDA         ,Y+             ; GET THE NUMBER OF PATCHES TO BE MADE
-SC106           PSHS        A               ; SAVE THE PATCH COUNTER
-                LDX         ,Y++            ; GET THE ADDRESS WHERE THE PATCH IS TO BE PLACED
-                LDB         ,Y+             ; GET THE NUMBER OF BYTES IN THE PATCH
-SC10C           LDA         ,Y+             ; GET A BYTE
-                STA         ,X+             ; PATCH THE CODE IN RAM
-                DECB                        ;  BUMP THE COUNTER
-                BNE         SC10C           ; LOOP UNTIL DONE
-                PULS        A               ; RESTORE THE PATCH COUNTER
-                DECA                        ;
-                BNE         SC106           ; LOOP UNTIL ALL PATCHES DONE
+; COLOR AND EXTENDED BASIC ARE ALREADY PATCHED: THE PATCHES THAT WERE MADE HERE
+; ARE IN THEIR SOURCE, MARKED 'CoCo 3 patch'
                 CLR         SAMREG+30       ; ENABLE THE ROM MODE
                 LDA         #COCO+MMUEN+MC3 ; ENABLE 16K INTERNAL, 16K EXTERNAL ROM
                 STA         INIT0
@@ -373,140 +362,6 @@ PALIMAGE        FCB         $12,$36,$09,$24,$3F,$1B,$2D,$26 ; pal regs #0-7
 MMUIMAGE        FCB         BLOCK7.0,BLOCK7.1,BLOCK6.4,BLOCK7.3,BLOCK7.4,BLOCK7.5,BLOCK7.6,BLOCK7.7
 ; TASK REGISTER 1
                 FCB         BLOCK7.0,BLOCK6.0,BLOCK6.1,BLOCK6.2,BLOCK6.3,BLOCK7.5,BLOCK6.5,BLOCK7.7
-; TABLE OF PATCHES TO BE MADE TO COLOR AND EXTENDED BASIC. THE FIRST BYTE
-; IS THE TOTAL NUMBER OF PATCHES TO BE MADE FOLLOWED BY THE CODE FOR ALL OF
-; THE PATCHES. THE INDIVIDUAL PATCHES HAVE A THREE BYTE HEADER CONSISTING OF THE
-; ADDRESS WHERE THE PATCH IS TO GO AND THE NUMBER OF BYTES IN THE PATCH.
-PATCHTAB        FCB         27              ; NUMBER OF PATCHES
-; PATCH 1 - ENABLE EXTENDED BASIC WARM START CODE
-                FDB         XBWMST          ; PATCH1 $80C0
-                FCB         $01
-                NOP                         ;
-; PATCH 2 - CRUNCH A TOKEN
-                FDB         LB8D4           ; PATCH2 $B8D4
-                FCB         $03
-                JMP         >ALINK2         ; $E138
-; PATCH 3 - UNCRUNCH A TOKEN
-                FDB         LB7F3           ; PATCH3 $B7F3
-                FCB         $03
-                JMP         >ALINK3         ; $E172
-; PATCH 4 - EXTENDED BASIC'S COMMAND INTERPRETATION LOOP
-                FDB         L8150           ; PATCH4 $8150
-                FCB         $04
-                JMP         >ALINK4         ; $E192
-                NOP                         ;
-; PATCH 5 - EXTENDED BASIC'S SECONDARY COMMAND HANDLER
-                FDB         L816C           ; PATCH5 $816C
-                FCB         $04
-                JMP         >ALINK5         ; $E1A6
-                NOP                         ;
-; PATCHES 6 - 11 MODIFY THE WAY A '&H' VARIABLE IS PROCESSED
-; PATCH 6
-                FDB         L8834           ; PATCH6 $8834
-                FCB         $12
-                JMP         >ALINK6A        ; $E3F8
-                CLR         FPA0+1
-                CLR         FPA0+2
-                CLR         FPA0+3
-                BRA         *-78
-                CLR         FPA0
-                BRA         *-47
-                JMP         >ALINK6B
-; PATCH 7
-                FDB         L87EB           ; PATCH7 $87EB
-                FCB         $07
-                BRA         *+76
-                NOP                         ;
-                RTS
-                LDX         #FPA0+1
-; PATCH 8
-                FDB         L880C           ; PATCH8 $880C
-                FCB         $02
-                BRA         *+55
-; PATCH 9
-                FDB         L8826           ; PATCH9 $8826
-                FCB         $02
-                BCS         *+25
-; PATCH 10
-                FDB         L87E7           ; PATCH10 $87E7
-                FCB         $02
-                BNE         *+7
-; PATCH 11 - NEEDED BECAUSE PATCH 5 REMOVED AN RTS WHICH THIS ROUTINED USED
-                FDB         L886A           ; PATCH11 $886A
-                FCB         $02
-                BNE         *-124
-; PATCH 12 - EX BASIC'S COPYRIGHT MESSAGE
-                FDB         L80B2           ; PATCH12 $80B2
-                FCB         $03
-                JMP         >ALINK12        ; $E288
-; PATCH 13 - REMOVE ONE CR FROM ONE OF EX BAS COPYRIGHT MESSAGE
-                FDB         L8101+$39       ; PATCH13 $813A
-                FCB         $01
-                FCB         $00
-; PATCH 14 - ADD ONTO END OF EX BAS GRAPHICS INITIALIZATION ROUTINE
-                FDB         L9703           ; PATCH14 $9703
-                FCB         $03
-                JMP         >ALINK14        ; $E389
-; PATCH 15 - BREAK CHECK
-                FDB         LADF0           ; PATCH15 $ADF0
-                FCB         $04
-                JMP         >ALINK15        ; $E429
-                NOP                         ;
-; PATCH 16 - CHECK FOR BREAK KEY ON BASIC'S LINE INPUT
-                FDB         LA3C2           ; PATCH16 $A3C2
-                FCB         $04
-                JMP         >ALINK16        ; $E413
-                NOP                         ;
-; PATCH 17 - PATCH INPUT TO RESPOND TO ON BRK
-                FDB         LB03C+1         ; PATCH17+1 $B03C+1
-                FCB         $02
-                FDB         ALINK17         ; $E532
-; PATCH 18 - 'ON' COMMAND
-                FDB         ON              ; PATCH18 $AF42
-                FCB         $03
-                JMP         >ALINK18        ; $E3B4
-; PATCH 19 - END OF 'NEW' COMMAND
-                FDB         LAD3F           ; PATCH19 $AD3F
-                FCB         $04
-                JMP         >ALINK19        ; $E4D0
-                NOP                         ;
-; PATCH 20 - ERROR SERVICING ROUTINE
-                FDB         LAC46           ; PATCH20 $AC46
-                FCB         $03
-                JMP         >ALINK20        ; $E470
-; PATCH 21 - BASIC'S MAIN LOOP IN THE DIRECT MODE
-                FDB         LAC73           ; PATCH21 $AC73
-                FCB         $03
-                JMP         >ALINK21        ; $E502
-; PATCH 22
-                FDB         LA30A           ; PATCH22 $A30A
-                FCB         $03
-                JMP         L8C36+1         ; $8C37
-; PATCH 23 - 'CLS' ROUTINE
-                FDB         CLS             ; PATCH23 $A910
-                FCB         $03
-                JMP         L8C36+16        ; $8C46
-; PATCH 24 - CURSOR BLINK
-                FDB         LA1B1           ; PATCH24 $A1B1
-                FCB         $08
-                JMP         $A0CE           ; $A0CE
-                NOP                         ;
-                NOP                         ;
-                NOP                         ;
-                NOP                         ;
-                NOP                         ;
-; PATCH 25 - PRINT @ COMMAND
-                FDB         LB902           ; PATCH25 $B902
-                FCB         $03
-                JMP         >ALINK25        ; $F8C3
-; PATCH 26
-                FDB         LB95C           ; PATCH26 $B95C
-                FCB         $03
-                JMP         >ALINK26        ; $F8A3
-; PATCH 27 - GET A BASIC INPUT LINE
-                FDB         LA38D           ; PATCH27 $A38D
-                FCB         $03
-                JMP         >ALINK27        ; $F757
 ; THESE DATA ARE THE NAMES OF THE AUTHORS IN COMPLEMENTED ASCII (T.Harris & T.Earles,CR,0)
 SC30D           FCB         $AB,$D1,$B7,$9E,$8D,$8D
                 FCB         $96,$8C,$DF,$D9,$DF,$AB
@@ -1115,6 +970,11 @@ ENDPIC          EQU         *               ; THE END OF THE AUTHOR'S PICTURE DA
 
 
 
+; THE RESIDENT CODE MUST START AT $E000: PAD THE BOOT-ONLY PART UP TO IT
+                IFGT        *-$E000
+                ERROR       "the boot-only part of Super Extended BASIC runs past $E000"
+                ENDC
+                FILL        $FF,$E000-*
 ; THE NEW SUPER EXTENDED BASIC CODE STARTS HERE
 ; THE CODE FROM THIS POINT TO $FDFF IS THE ENHANCEMENTS ADDED TO THE 'OLD' COCO BASIC
 ; TO SUPPORT THE NEW FEATURES AVAILABLE IN THE COCO 3.
