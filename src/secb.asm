@@ -3595,6 +3595,63 @@ SPEED1          STB         >SPD.CUR
                 LBHI        LB44A           ; ?FC ERROR IF OVER 1
                 STB         >SPD.NAT
 SPEED2          LBRA        SPDSET          ; SET THEM
+; FLOATING POINT MANTISSA MULTIPLY (REPLACES LBAD0'S BIT BY BIT LOOP): THE EXACT
+; 64 BIT PRODUCT OF THE UNSIGNED 32 BIT MANTISSAS OF FPA0 AND FPA1 GOES TO
+; FPA2 (HIGH) AND VAB-VAE (LOW; RND USES THEM), THEN FPA0 AND FPSBYT, NORMALIZED.
+; MULD IS SIGNED: A WORD WITH ITS TOP BIT SET COUNTS 2^16 TOO LITTLE, SO ADD
+; THE OTHER WORD TO THE HIGH HALF OF THE PRODUCT FOR EACH SUCH WORD.
+FMUL            LDD         FPA0+2          ; A0 * B0: THE LOW 32 BITS
+                MULD        FPA1+2
+                TST         FPA0+2
+                BPL         FMUL1
+                ADDD        FPA1+2
+FMUL1           TST         FPA1+2
+                BPL         FMUL2
+                ADDD        FPA0+2
+FMUL2           STD         VAB
+                STW         VAD
+                LDD         FPA0            ; A1 * B1: THE HIGH 32 BITS
+                MULD        FPA1
+                TST         FPA0
+                BPL         FMUL3
+                ADDD        FPA1
+FMUL3           TST         FPA1
+                BPL         FMUL4
+                ADDD        FPA0
+FMUL4           STD         FPA2
+                STW         FPA2+2
+                LDD         FPA0            ; A1 * B0: ADD TO THE MIDDLE 32 BITS
+                MULD        FPA1+2
+                TST         FPA0
+                BPL         FMUL5
+                ADDD        FPA1+2
+FMUL5           TST         FPA1+2
+                BPL         FMUL6
+                ADDD        FPA0
+FMUL6           BSR         FMULM
+                LDD         FPA0+2          ; A0 * B1: ADD TO THE MIDDLE 32 BITS
+                MULD        FPA1
+                TST         FPA0+2
+                BPL         FMUL7
+                ADDD        FPA1
+FMUL7           TST         FPA1
+                BPL         FMUL8
+                ADDD        FPA0+2
+FMUL8           BSR         FMULM
+                LDA         VAB             ; THE SUB BYTE
+                STA         FPSBYT
+                JSR         LBC0B           ; COPY FPA2 TO FPA0
+                JMP         LBA1C           ; NORMALIZE FPA0
+; ADD Q (D:W) TO FPA2+2:VAB, CARRYING INTO FPA2
+FMULM           ADDW        VAB
+                STW         VAB
+                ADCD        FPA2+2
+                STD         FPA2+2
+                BCC         FMULM1
+                LDD         FPA2
+                ADDD        #1
+                STD         FPA2
+FMULM1          RTS
 ; RUN FOREIGN CODE IN EMULATION MODE UNTIL THE MATCHING EMUOFF
 EMUON           PSHS        CC,A
                 INC         >SPD.EMU

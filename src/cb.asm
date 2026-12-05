@@ -3904,8 +3904,8 @@ LBACA           BSR         LBB2F           ; MOVE PACKED FPA FROM (X) TO FPA1
 ; HIGH ORDER BYTES OF PRODUCT IN FPA0. THE
 ; LOW ORDER FOUR BYTES OF THE PRODUCT WILL
 ; BE STORED IN VAB-VAE.
-LBAD0           LDA         #0              ; ZERO OUT MANTISSA OF FPA2
-                STA         FPA2
+LBAD0           JMP         FMUL            ; NEW: 6309 MULD VERSION (WAS LDA #0; STA FPA2; THE CODE BELOW IS UNUSED)
+                FCB         FPA2            ; LEFT OVER FROM STA FPA2
                 STA         FPA2+1
                 STA         FPA2+2
                 STA         FPA2+3

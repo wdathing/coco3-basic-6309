@@ -5,6 +5,7 @@ dir=$(dirname "$0")
 rom=${1:-$dir/../src/coco3-6309.rom}
 res=$dir/results
 fail=0
+"$dir/layout.sh" "${rom%.rom}.lst" | tail -1 | grep -q ', 0 moved' && echo "ok    layout" || { echo "FAIL  layout"; fail=1; }
 check() {  # NAME EXPECTED ACTUAL
 	if [ "$2" = "$3" ]; then echo "ok    $1"
 	else echo "FAIL  $1"; echo "  want: $2"; echo "  got:  $3"; fail=1; fi
@@ -29,4 +30,5 @@ sp=$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/speed.bas" -machine-opt gimez |
 check "speed turbo" "2 2 0 0 2 1 1 0 0 2 EXECMD 0 USRMD 0 USR 5 AFTER 1 0 ILL 4 1 DIV 10 1" "$sp"
 check "speed command fast" "0 0: 0 0 0  0 1: 0 0 1  1 0: 1 1 0  1 1: 1 1 1  2 0: 1 1 0  2 1: 1 1 1 ERR 4" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/speedcmd.bas")"
 check "speed command turbo" "0 0: 0 0 0  0 1: 0 0 1  1 0: 1 1 0  1 1: 1 1 1  2 0: 2 2 0  2 1: 2 2 1 ERR 4" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/speedcmd.bas" -machine-opt gimez)"
+check "fp" "3050281 .235280828 257.577002 1 1.1111111E+09 2.14748366E+09 2.30258509 3.14159266" "$(ROM=$rom "$dir/run-bas.sh" "$dir/fp.bas")"
 exit $fail
