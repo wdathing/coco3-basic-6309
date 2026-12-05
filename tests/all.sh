@@ -27,4 +27,6 @@ sp=$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/speed.bas" | sed 's/ LOOP [0-9]
 check "speed fast" "1 1 0 0 1 1 1 0 0 1 EXECMD 0 USRMD 0 USR 5 AFTER 1 0 ILL 4 1 DIV 10 1" "$sp"
 sp=$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/speed.bas" -machine-opt gimez | sed 's/ LOOP [0-9]* SOUND [0-9]*//')
 check "speed turbo" "2 2 0 0 2 1 1 0 0 2 EXECMD 0 USRMD 0 USR 5 AFTER 1 0 ILL 4 1 DIV 10 1" "$sp"
+check "speed command fast" "0 0: 0 0 0  0 1: 0 0 1  1 0: 1 1 0  1 1: 1 1 1  2 0: 1 1 0  2 1: 1 1 1 ERR 4" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/speedcmd.bas")"
+check "speed command turbo" "0 0: 0 0 0  0 1: 0 0 1  1 0: 1 1 0  1 1: 1 1 1  2 0: 2 2 0  2 1: 2 2 1 ERR 4" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/speedcmd.bas" -machine-opt gimez)"
 exit $fail

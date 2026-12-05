@@ -676,7 +676,7 @@ SE15B           LDA         #$29            ; FORCE COUNTER TO FIRST ENHANCED FU
 SE15D           LDU         #SE15D          ; POINT TO THE ENHANCED FUNCTION INTERPRETATION TABLE
                 BRA         SE14D
 ; BASIC 2.0 COMMAND INTERPRETATION VECTOR TABLE
-EBCOMTAB        FCB         23              ; 23 BASIC 2.0 COMMANDS
+EBCOMTAB        FCB         24              ; 24 BASIC 2.0 COMMANDS (23, AND THE NEW SPEED)
                 FDB         COMDIC20        ; BASIC 2.0'S COMMAND DICTIONARY
                 FDB         ALINK4          ; COMMAND PROCESSING ROUTINE ENTRY POINT
                 FCB         5               ; 5 BASIC 2.0 FUNCTIONS
@@ -701,7 +701,7 @@ SE18B           SUBA        #$29            ; SUBTRACT OUT THE FIRST ENHANCED FU
 ; BASIC 2.0 COMMAND PROCESSING ROUTINE ENTRY POINT PATCH ENTERED FROM $8150
 ALINK4          CMPA        #$E2            ; TOKEN NUMBER OF FIRST ENHANCED BASIC COMMAND
                 BCS         SE199           ; BRANCH IF LESS THAN ENHANCED TOKEN
-                CMPA        #$F8            ; COMPARE TO THE HIGHEST ENHANCED BASIC TOKEN
+                CMPA        #$F9            ; COMPARE TO THE HIGHEST ENHANCED BASIC TOKEN (NEW: SPEED)
                 BLS         SE19E           ; BRANCH IF ENHANCED BASIC TOKEN
                 BRA         SE19A
 SE199           CMPA        #$DC            ; NEW: DISK BASIC'S DSKINI OR BACKUP?
@@ -757,6 +757,7 @@ COMDIC20        FCS         "WIDTH"         ; E2
                 FCS         "CMP"           ; F6
                 FCS         "RGB"           ; F7
                 FCS         "ATTR"          ; F8
+                FCS         "SPEED"         ; F9 (NEW)
 
 ; BASIC 2.0 COMMAND DISPATCH TABLE
 
@@ -784,6 +785,7 @@ COMDIS20        FDB         WIDTH           ; WIDTH E2
                 FDB         CMP             ; CMP F6
                 FDB         RGB             ; RGB F7
                 FDB         ATTR            ; ATTR F8
+                FDB         SPEED           ; SPEED F9 (NEW)
 
 ; BASIC 2.0 FUNCTION DICTIONARY TABLE
 
@@ -3575,6 +3577,24 @@ DSKW1           PSHS        U,Y,X,B,A       ; THE INSTRUCTIONS REPLACED
 DSKCMD          BSR         CAPON
                 JSR         [COMVEC+23]     ; DISK BASIC'S COMMAND HANDLER
                 BRA         CAPOFF
+; SPEED S[,N]: S = 0 NORMAL, 1 FAST, 2 TURBO (NO FASTER THAN THE MACHINE GOES);
+; N = 0 6309 EMULATION MODE, 1 NATIVE MODE
+SPEED           JSR         LB70B           ; EVALUATE THE SPEED INTO ACCB
+                CMPB        #2
+                LBHI        LB44A           ; ?FC ERROR IF OVER 2
+                CMPB        >SPD.MAX        ; FASTER THAN THE MACHINE GOES?
+                BLS         SPEED1
+                LDB         >SPD.MAX        ; THEN AS FAST AS IT GOES
+SPEED1          STB         >SPD.CUR
+                JSR         GETCCH          ; ANOTHER ARGUMENT?
+                CMPA        #',
+                BNE         SPEED2          ; NO
+                JSR         GETNCH          ; SKIP THE COMMA
+                JSR         LB70B           ; EVALUATE THE MODE INTO ACCB
+                CMPB        #1
+                LBHI        LB44A           ; ?FC ERROR IF OVER 1
+                STB         >SPD.NAT
+SPEED2          LBRA        SPDSET          ; SET THEM
 ; RUN FOREIGN CODE IN EMULATION MODE UNTIL THE MATCHING EMUOFF
 EMUON           PSHS        CC,A
                 INC         >SPD.EMU
