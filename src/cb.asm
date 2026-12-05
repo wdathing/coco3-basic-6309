@@ -69,7 +69,7 @@ LA02A           LDA         #$3A
                 STB         1,X
                 STB         3,X
                 JMP         >LA072
-LA05E           JSR         >$8C2E          ; in ext basic (all one rom on coco3)
+LA05E           JSR         >L8C2E          ; in ext basic (all one rom on coco3)
                 JMP         >DOSBAS         ; JUMP TO COCO 3 BASIC
                 BITB        2,X
                 BEQ         LA072
@@ -132,10 +132,10 @@ LA0C0           STA         ,X+             ; FILL THE RAM VECTORS WITH RTS
 
 ; -----------------------------------------------------------------------------
 ; -----------------------------------------------------------------------------
-                JMP         >$8002          ; CPYROM copy rom to ram (coco3)
-                PSHS        X,B
+                JMP         >CPYROM         ; copy rom to ram (coco3)
+LA0CE           PSHS        X,B
                 TST         HRWIDTH
-                LBNE        $F77E           ; ALINK24
+                LBNE        ALINK24         ; (WAS $F77E, AN ABSOLUTE ADDRESS)
 LA0D6           JSR         >LA199
                 JSR         >KEYIN
                 BEQ         LA0D6
@@ -173,7 +173,7 @@ BFRQSV          TST         PIA1+3          ; CARTRIDGE INTERRUPT?
 
 ; -----------------------------------------------------------------------------
 ; -----------------------------------------------------------------------------
-LA0FC           JSR         >$8C28          ; ?
+LA0FC           JSR         >L8C28          ; ?
 ; -----------------------------------------------------------------------------
 ; -----------------------------------------------------------------------------
 
@@ -287,7 +287,7 @@ LA199           DEC         BLKCNT          ; CURSOR BLINK DELAY
 LA1AB           LDX         #DEBDEL         ; CURSOR BLINK DELAY
 LA1AE           JMP         >LA7D3          ; DELAY WHILE X DECREMENTS TO ZERO
 ; BLINK CURSOR WHILE WAITING FOR A KEYSTROKE
-LA1B1           JMP         $A0CE           ; CoCo 3 patch 24: CURSOR BLINK
+LA1B1           JMP         LA0CE           ; CoCo 3 patch 24: CURSOR BLINK
                 NOP
                 NOP
                 NOP

@@ -1,0 +1,34 @@
+# Bugs
+
+Bugs in the original CoCo 3 BASIC ROM, and what this ROM does about them.
+Most come from *Super Extended Basic Unravelled II* (Spectral Associates),
+whose "Bugs" section lists them with Spectral's approved fixes.
+
+`tests/bugs.bas` shows each fixed bug: compare `tests/results/bugs-stock.txt`
+(the stock ROM) with `tests/results/bugs-fixed.txt` (this ROM).
+
+## Fixed
+
+| Bug | Stock behaviour | Fix |
+|---|---|---|
+| `PALETTE RGB` and `PALETTE CMP` copy only 15 of the 16 palette registers | Register 15 keeps whatever it had | Copy 16 (`SE648`), Spectral's fix |
+| `HPUT ...,NOT` | Complements the screen under the rectangle and ignores the buffer | Complement the buffer (`SEF10`), Spectral's fix |
+| `HDRAW` relative moves of -256 or more, such as `"BM-320,+0"` | Negates only the low byte, so the move goes the wrong way | `JSR NEGACCD`, Spectral's fix |
+| `ERLIN` for an error in a line over 32767 | Negative: the line number is converted as a signed integer | Convert it unsigned. As a result an error in direct mode gives `ERLIN` 65535, not -1 |
+
+## Not fixed
+
+| Bug | Why not |
+|---|---|
+| Super Extended BASIC's function tokens start at `$29`, not `$28`, so `$28` is never used | Renumbering them would break programs saved with them |
+| `LIST` hangs on a line holding a Disk BASIC token when Disk BASIC isn't fitted | Needs a design for unknown tokens; not a small fix |
+| Mixing Extended BASIC and Super Extended BASIC graphics commands (`LINE` after `HLINE`) can corrupt the program, because both use the same direct page variables | Needs separate variables, not a small fix |
+| A routine near `SF963` removes a string from the string stack without resetting `LASTPT`, which Unravelled says "may cause bugs" | No failing case known yet |
+
+## Not a bug
+
+* Spectral's "force HSCREEN to clear the hi-res screen" poke (`&HE6C6`) turns the
+  `BSR CLRHIRES` there into `BRN`: it stops `HSCREEN` clearing the screen.
+  Stock `HSCREEN` already clears it.
+* `HPRINT` tests `VALTYP` with `BNE` where Unravelled suggests `BMI`; `VALTYP` is
+  only ever 0 or `$FF`, so they behave the same.

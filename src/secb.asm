@@ -942,7 +942,8 @@ SE4F9           ASRB                        ;  DIVIDE ERROR NUMBER BY 2
 SE4FA           JMP         >GIVABF         ; CONVERT ACCD INTO A FLOATING POINT NUMBER
 ; ERLIN
 ERLIN           LDD         >H.ERLINE       ; GET THE LINE NUMBER WHERE THE ERROR OCCURRED
-                BRA         SE4FA           ; CONVERT IT INTO A FLOATING POINT NUMBER
+                STD         FPA0+2          ; CONVERT IT TO AN UNSIGNED FLOATING POINT NUMBER
+                JMP         >L880E          ; (FIXED: WAS GIVABF, SIGNED, SO LINES OVER 32767 WERE NEGATIVE)
 ; BASIC'S MAIN LOOP IN THE DIRECT MODE PATCH ENTERED FROM $AC73
 ALINK21         JSR         SETTEXT         ; SET UP HI-RES TEXT MODE IF ENABLED
                 JSR         LB95C           ; SET UP VARIOUS PRINT PARAMETERS
@@ -1116,7 +1117,7 @@ SE634           PSHS        X               ; SAVE THE SOURCE REGISTER POINTER
                 SYNC                        ;  COPY IMMEDIATELY AFTER AN INTERRUPT TO PREVENT SPARKING
                 BSR         SE648           ; COPY THE SOURCE REGISTER DATE INTO THE PALETTE REGISTERS
                 RTS
-SE648           LDB         #16-1           ; NUMBER OF BYTES TO COPY - BUG - SHOULD BE 16
+SE648           LDB         #16             ; NUMBER OF BYTES TO COPY (FIXED: WAS 16-1, LEAVING OUT REGISTER 15)
 SE64A           LDA         ,X+             ; GET A BYTE
                 STA         ,Y+             ; MOVE IT
                 DECB                        ;  BUMP COUNTER DOWN ONE
@@ -2282,8 +2283,7 @@ SEF07           BSR         SEEC7           ; POINT U TO THE PROPER BUFFER LOCAT
                 RTS
 ; NOT
 SEF10           BSR         SEEC7           ; POINT U TO THE PROPER BUFFER LOCATION
-; THIS IS A MAJOR BUG - SHOULD BE LDA ,U
-                LDA         ,X              ; GET A BYTE FROM THE SCREEN, SHOULD BE FROM THE BUFFER
+                LDA         ,U              ; GET A BYTE FROM THE BUFFER (FIXED: WAS LDA ,X, FROM THE SCREEN)
                 COMA                        ;  COMPLEMENT THE BYTE
                 STA         ,X+             ; PUT IT BACK ON THE SCREEN
                 RTS
@@ -2906,9 +2906,7 @@ SF584           PSHS        A               ; SAVE ADD/SUB FLAG; 0=ADD, <> 0 = S
                 JSR         >SF3BD          ; EVALUATE DECIMAL NUMBER IN COMMAND STRING - RETURN VALUE IN ACCD
                 TST         ,S+             ; CHECK THE ADD/SUBTRACT FLAG AND CLEAN UP THE STACK
                 BEQ         SF590           ; BRANCH IF ADD
-; THIS IS A BUG; SHOULD BE JSR NEGACCD INSTEAD OF THE NEXT TWO INSTRUCTIONS
-                NEGB                        ;
-                SBCA        #$00
+                JSR         NEGACCD         ; NEGATE ACCD (FIXED: WAS NEGB, SBCA #0, WHICH LEFT ACCA UN-NEGATED)
 SF590           RTS
 ; GET NEXT COMMAND - RETURN VALUE IN ACCA
 SF591           PSHS        X               ; SAVE X REGISTER
@@ -3537,82 +3535,13 @@ INT.IRQ         EQU         $FEF7
 INT.SWI         EQU         $FEFA
 INT.NMI         EQU         $FEFD
 
-; -----------------------------------------------------------------------------
-                iflt        COCOPAL-1
-; -----------------------------------------------------------------------------
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00,$00,$00,$00,$00,$00,$00
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FCB         $00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-                FDB         $0000
-; -----------------------------------------------------------------------------
-                else
-; -----------------------------------------------------------------------------
-                FCB         $20,$0B,$80,$00,$08,$2E,$40,$04,$F9,$7F,$F7,$DF,$FC,$FF,$FD,$7F
-                FCB         $F1,$7F,$E5,$0F,$F3,$3F,$EB,$BF,$90,$0E,$30,$05,$10,$0E,$70,$05
-                FCB         $F7,$2F,$F7,$2F,$F3,$BF,$FB,$6F,$A0,$0B,$94,$0D,$80,$04,$70,$01
-                FCB         $F6,$AF,$F7,$8F,$F5,$BF,$F7,$AF,$00,$0C,$20,$0D,$20,$04,$32,$00
-                FCB         $F1,$BF,$F7,$1F,$F3,$AF,$FF,$0F,$60,$08,$30,$07,$00,$05,$F2,$05
-                FCB         $FF,$DF,$FD,$CF,$F7,$BF,$FF,$5F,$50,$08,$30,$0F,$20,$00,$70,$03
-                FCB         $F6,$AF,$FD,$4F,$FD,$BF,$FF,$DF,$10,$0F,$C4,$05,$80,$07,$70,$00
-                FCB         $F5,$8F,$F7,$4F,$F0,$6F,$F3,$0F,$A0,$0A,$00,$0C,$91,$00,$70,$09
-                FCB         $F1,$7F,$F5,$FD,$F5,$CF,$F7,$4F,$20,$06,$C1,$0D,$00,$08,$72,$0D
-                FCB         $FC,$3F,$FD,$3F,$F7,$DF,$FF,$9F,$20,$0C,$A0,$05,$B1,$21,$72,$01
-                FCB         $F5,$DF,$F9,$2F,$F7,$AF,$F3,$DF,$20,$08,$60,$05,$80,$06,$70,$01
-                FCB         $FB,$7F,$FF,$CF,$FF,$1F,$F3,$9F,$00,$08,$B0,$04,$11,$09,$F3,$00
-                FCB         $F1,$9F,$F5,$8F,$F7,$DF,$FB,$AF,$A0,$0D,$91,$05,$00,$00,$70,$01
-                FCB         $F5,$1F,$F9,$3F,$F5,$AF,$FD,$AF,$00,$0B,$80,$05,$21,$0C,$72,$04
-                FCB         $DD,$1F,$FD,$4F,$F3,$6F,$FB,$AF,$A0,$0D,$41,$07,$30,$04,$D2,$04
-                FCB         $F0,$3F,$B1,$2F,$F7,$1F,$F9,$1F,$80,$0C,$A0,$0D,$80,$0B,$51,$0E
-                FCB         $F1,$2F,$F4,$DF,$FD,$8F,$F7,$1F,$50,$07,$21,$07,$30,$8C,$F0,$00
-                FCB         $41,$0A,$20,$0E,$40,$0D,$F1,$05,$FA,$3F,$F5,$8F,$F3,$4F,$FF,$CF
-                FCB         $90,$0C,$21,$05,$E0,$23,$70,$00,$F6,$0F,$F7,$8F,$DF,$DF,$F6,$9F
-                FCB         $30,$0E,$10,$0D,$80,$04,$53,$01,$FD,$FF,$F5,$3F,$F5,$FF,$F7,$2F
-                FCB         $20,$03,$24,$07,$70,$08,$61,$0C,$F6,$9F,$FE,$AF,$F3,$CF,$FF,$BF
-                FCB         $04,$00,$50,$05,$30,$84,$73,$00,$FD,$5F,$FD,$2F,$F1,$DF,$FB,$9F
-                FCB         $50,$0C,$90,$07,$B0,$01,$71,$04,$F9,$8F,$FD,$0F,$F5,$5F,$FB,$FF
-                FCB         $54,$0E,$20,$0F,$00,$0A,$F0,$03,$F1,$0F,$FD,$8F,$F0,$AF,$F2,$8F
-                FCB         $20,$38,$81,$0D,$B0,$04,$71,$00,$FC,$BF,$B1,$8F,$F5,$4F,$FB,$BF
-                FCB         $90,$0F,$E1,$01,$E0,$0C,$70,$00,$F0,$EF,$FD,$3F,$F3,$7F,$FB,$0F
-                FCB         $F0,$0C,$E0,$07,$80,$08,$70,$01,$FD,$9F,$F5,$0F,$F3,$CF,$F2,$8F
-                FCB         $00,$0D,$D1,$05,$E0,$04,$F0,$03,$F1,$0F,$F6,$EF,$F3,$07,$F6,$4B
-                FCB         $80,$0A,$90,$07,$10,$06,$70,$00,$FF,$9F,$F4,$2F,$F3,$2F,$F7,$0F
-                FCB         $00,$0F,$B1,$0D,$20,$04,$F3,$03,$F7,$1F,$F7,$0F,$F9,$2F,$F7,$5F
-                FCB         $A0,$49,$80,$0D,$40,$83,$F3,$05,$F4,$6F,$F5,$EF,$F3,$9F,$FE,$0F
-                FCB         $90,$08,$C0,$09,$C0,$05,$F2,$05,$F5,$0F,$F5,$0F,$F7,$AF,$F3,$8F
-                FDB         $800B
-; -----------------------------------------------------------------------------
-                endif
-; -----------------------------------------------------------------------------
-
+; THE RESIDENT CODE IS COPIED TO RAM UP TO $FE00, WHERE SUPER EXTENDED BASIC'S
+; VARIABLES START; THE REST OF THE ROM UP TO THE VECTORS IS UNUSED
+                IFGT        *-$FE00
+                ERROR       "resident Super Extended BASIC runs past $FE00"
+                ENDC
+                FILL        $FF,$FFF0-*
+                FDB         $0000           ; 6309 TRAP VECTOR (ILLEGAL INSTRUCTION, DIVISION BY ZERO)
                 FDB         INT.SWI3
                 FDB         INT.SWI2
                 FDB         INT.FIRQ

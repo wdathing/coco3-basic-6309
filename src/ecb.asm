@@ -1490,13 +1490,13 @@ L8C36           RTS
                 PSHS        X,B,A
                 LDX         $88
                 LDB         HRWIDTH
-                LBNE        $F7AE           ; ALINK22
+                LBNE        ALINK22         ; (WAS $F7AE, AN ABSOLUTE ADDRESS)
                 LDB         1,S
                 JMP         >LA30E
 L8C46           PSHS        CC
                 TST         HRWIDTH
                 BEQ         L8C4F
-                JMP         >$F6AD          ; ALINK23
+                JMP         >ALINK23        ; (WAS $F6AD, AN ABSOLUTE ADDRESS)
 L8C4F           PULS        CC
                 JMP         >LA913
                 NOP                         ;
