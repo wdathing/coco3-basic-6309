@@ -2359,10 +2359,34 @@ SEE96           LSR         HOREND
                 LDY         VD5             ; POINT Y TO THE ACTION ADDRESS
 SEEA7           LDB         HOREND+1        ; GET THE LS BYTE OF HORIZONTAL DIFFERENCE
                 PSHS        X               ; SAVE THE MOVEMENT POINTER
+; NEW: A WHOLE ROW AT ONCE IF IT FITS IN THE BUFFER; OTHERWISE BYTE BY BYTE AS
+; BEFORE, SO THE 'FC' ERROR COMES AT THE SAME BYTE
+                CLRA
+                ADDD        VCF             ; WHERE THE BUFFER POINTER WOULD END
+                CMPD        VD1
+                BHI         SEEAB           ; PAST THE END OF THE BUFFER: THE OLD WAY
+                LDU         VCF
+                STD         VCF             ; THE BUFFER POINTER AFTER THIS ROW
+                LEAU        1,U             ; THE FIRST BUFFER BYTE FOR THIS ROW
+                CLRE
+                LDF         HOREND+1        ; W = BYTES IN THE ROW
+                CMPY        #SEEC0          ; HGET?
+                BNE         SEEA8
+                TFM         X+,U+           ; SCREEN TO BUFFER
+                BRA         SEEAE
+SEEA8           CMPY        #SEEEF          ; HPUT PSET?
+                BNE         SEEA9
+                TFM         U+,X+           ; BUFFER TO SCREEN
+                BRA         SEEAE
+SEEA9           JSR         2,Y             ; THE ACTION, PAST ITS BSR SEEC7: BUFFER BYTE AT (U)
+                LEAU        1,U
+                DECF
+                BNE         SEEA9
+                BRA         SEEAE
 SEEAB           JSR         ,Y              ; PERFORM THE APPROPRIATE MOVEMENT ACTION
                 DECB                        ;  DECREMENT THE HORIZONTAL MOVEMENT COUNTER
                 BNE         SEEAB           ; LOOP UNTIL ALL BYTES ON THIS ROW MOVED
-                PULS        X               ; RESTORE THE MOVEMENT POINTER
+SEEAE           PULS        X               ; RESTORE THE MOVEMENT POINTER
                 JSR         >SEA45          ; MOVE THE MOVEMENT POINTER DOWN ONE ROW
                 DEC         VEREND+1        ; DECREMENT THE VERTICAL DIFFERENCE (ROW COUNTER)
                 BNE         SEEA7           ; LOOP UNTIL ALL ROWS MOVED
