@@ -31,4 +31,6 @@ check "speed turbo" "2 2 0 0 2 1 1 0 0 2 EXECMD 0 USRMD 0 USR 5 AFTER 1 0 ILL 4 
 check "speed command fast" "0 0: 0 0 0  0 1: 0 0 1  1 0: 1 1 0  1 1: 1 1 1  2 0: 1 1 0  2 1: 1 1 1 ERR 4" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/speedcmd.bas")"
 check "speed command turbo" "0 0: 0 0 0  0 1: 0 0 1  1 0: 1 1 0  1 1: 1 1 1  2 0: 2 2 0  2 1: 2 2 1 ERR 4" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/speedcmd.bas" -machine-opt gimez)"
 check "fp" "3050281 .235280828 257.577002 1 1.1111111E+09 2.14748366E+09 2.30258509 3.14159266" "$(ROM=$rom "$dir/run-bas.sh" "$dir/fp.bas")"
+check "hires" "$(cat "$res/hires-stock.txt")" "$("$dir/hires.sh" "$rom")"
+check "hires turbo" "$(cat "$res/hires-stock.txt")" "$("$dir/hires.sh" "$rom" -machine-opt gimez)"
 exit $fail

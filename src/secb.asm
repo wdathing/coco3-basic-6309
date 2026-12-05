@@ -1253,15 +1253,34 @@ SE6D6           BSR         SE70E           ; EVALUATE AN EXPRESSION, SYNTAX CHE
 ; CLEAR THE HI-RES GRAPHICS SCREEN TO THE COLOR IN ACCB
 CLRHIRES        TST         HRMODE          ; CHECK THE HI-RES MODE
                 BEQ         SE6EF           ; HR' ERROR IF IN THE 32 COLUMN MODE
-                BSR         PIXELFIL        ; FILL ACCB WITH THE SELECTED COLOR
-                JSR         SELTASK1        ; SELECT TASK REGISTER 1 AS THE ACTIVE TASK REGISTER
-; FILL MEMORY FROM HRESSCRN TO $A000 WITH ACCB; THIS IS THE HI-RES GRAPHICS SCREEN
-                LDX         #HRESSCRN       ; POINT TO START OF HI-RES GRAPHICS SCREEN
-SE6E4           STB         ,X+             ; 'CLEAR' A BYTE
-                CMPX        #BASIC          ; CHECK FOR END OF THE HI-RES GRAPHICS SCREEN
+                LBSR        PIXELFIL        ; FILL ACCB WITH THE SELECTED COLOR
+; NEW: FILL MEMORY FROM HRESSCRN TO $A000 WITH ACCB BY 'STACK BLASTING' WITH PSHU.
+; THE SCREEN IS IN TASK 1, WHERE THE STACK IS NOT: WITH INTERRUPTS OFF, NOTHING
+; TOUCHES THE STACK UNTIL TASK 0 IS BACK.
+                PSHS        Y,U
+                TFR         B,A             ; THE FILL BYTE IN A, B, X, Y AND W
+                TFR         D,X
+                TFR         D,Y
+                TFR         D,W
+                LDU         #BASIC          ; FILL DOWNWARD FROM THE END OF THE SCREEN
+                ORCC        #$50            ; NO INTERRUPTS
+                LDB         #$01
+                STB         INIT1           ; TASK REGISTER 1: THE HI-RES SCREEN
+                TFR         A,B
+SE6E4           PSHU        D,X,Y           ; 32 BYTES A LOOP
+                PSHUW
+                PSHU        D,X,Y
+                PSHUW
+                PSHU        D,X,Y
+                PSHUW
+                PSHU        D,X,Y
+                PSHUW
+                CMPU        #HRESSCRN       ; AT THE START OF THE SCREEN?
                 BNE         SE6E4           ; KEEP 'CLEARING' UNTIL DONE
-                JSR         SELTASK0        ; SET TASK REGISTER 0 AS THE ACTIVE TASK REGISTER
-                RTS
+                CLR         INIT1           ; TASK REGISTER 0 (CLR ONLY READS IT, WHICH DOES NOTHING)
+                ANDCC       #$AF            ; INTERRUPTS BACK ON
+                LDX         #BASIC          ; AS THE OLD LOOP LEFT IT
+                PULS        Y,U,PC
 SE6EF           LDB         #38*2           ; 'HR' ERROR
                 JMP         LAC46           ; JUMP TO THE ERROR HANDLER
 ; HCOLOR
@@ -1333,9 +1352,24 @@ SE76A           TST         HRMODE          ; IS THE HI-RES GRAPHICS MODE ENABLE
 SE77F           JSR         >SE718          ; GET THE HSET COLOR
 SE782           JSR         LB267           ; SYNTAX CHECK FOR ')'
                 JSR         >HCALPOS        ; LOAD X WITH PIXEL BYTE ADDRESS; ACCA WITH PIXEL MASK
-SE788           JSR         >SELTASK1       ; MAKE TASK REGISTER 1 THE ACTIVE TASK REGISTER
-                JSR         >SE792          ; SET OR RESET A PIXEL
-                JSR         >SELTASK0       ; RESET TASK REGISTER 0 TO BE THE ACTIVE TASK REGISTER
+; NEW: SET THE PIXEL AT (X) WITH MASK ACCA TO THE COLOR IN ALLCOL, AS SE792 DOES,
+; IN TASK 1 WITHOUT MOVING THE STACK: NOTHING USES THE STACK WHILE TASK 1 IS IN.
+; NEW BYTE = OLD ^ ((OLD ^ ALLCOL) & MASK); CHGFLG IS NONZERO IF IT CHANGED.
+; RETURNS WITH INTERRUPTS ON, AS SELTASK0 DID; CHANGES ACCD ONLY.
+SE788           ORCC        #$50            ; NO INTERRUPTS
+                LDB         #$01
+                STB         INIT1           ; TASK REGISTER 1: THE HI-RES SCREEN
+                LDB         ALLCOL
+                EORB        ,X              ; THE BITS THAT DIFFER FROM THE COLOR
+                ANDR        A,B             ; ONLY IN THIS PIXEL
+                TFR         B,A
+                EORA        ,X              ; CHANGE THEM
+                STA         ,X
+                ORB         CHGFLG          ; NOTE ANY CHANGE
+                STB         CHGFLG
+                CLRB
+                STB         INIT1           ; TASK REGISTER 0
+                ANDCC       #$AF            ; INTERRUPTS BACK ON
                 RTS
 ; HSET/HRESET A PIXEL; ENTER W/X POINTING TO THE BYTE CONTAINING THE PIXEL AND
 ; ACCA POINTING TO THE MASK FOR THE PROPER PIXEL
@@ -1506,12 +1540,12 @@ SE8B4           CLRB                        ;  PRESET FLAG
                 JSR         LB26F           ; GO DO A SYNTAX CHECK FOR A 'B'
                 BNE         SE8EB           ; FOUND A 'B' AND SOMETHING FOLLOWS
                 BSR         SE906           ; DRAW A HORIZONTAL LINE
-                BSR         SE931           ; DRAW A VERTICAL LINE
+                LBSR        SE931           ; DRAW A VERTICAL LINE
                 LDX         HORBEG          ; GET HORIZONTAL START COORD
                 PSHS        X               ; SAVE IT ON THE STACK
                 LDX         HOREND          ; GET HORIZONTAL END COORDINATE
                 STX         HORBEG          ; PUT IN HORIZONTAL START COORDINATE
-                BSR         SE931           ; DRAW A VERTICAL LINE
+                LBSR        SE931           ; DRAW A VERTICAL LINE
                 PULS        X               ; GET THE PREVIOUS HORIZONTAL START COORDINATE
                 STX         HORBEG          ; RESTORE IT
                 LDX         VEREND          ; GET VERTICAL END COORDINATE
@@ -1544,13 +1578,50 @@ SE913           TFR         D,Y             ; SAVE DIFFERENCE IN Y
                 PULS        U               ; GET START COORDS
                 STU         HORBEG          ; RESTORE THEM
                 LBSR        SEA16           ; POINT U TO ROUTINE TO MOVE PIXEL POINTERS TO RIGHT
-SE921           STA         VD7             ; SAVEL PIXEL MASK
+; NEW: PIXEL BY PIXEL TO A BYTE BOUNDARY, THEN WHOLE BYTES, THEN PIXEL BY PIXEL
+                PSHS        A,X
+                LDX         #HLTAB-2        ; THE LEFTMOST PIXEL MASK AND PIXELS PER BYTE
+                LDB         HRMODE
+                ASLB
+                ABX
+                CLRE
+                LDF         1,X             ; W = PIXELS PER BYTE
+                LDB         ,X              ; B = MASK OF THE LEFTMOST PIXEL IN A BYTE
+                PULS        A,X
+SE921           CMPR        A,B             ; AT THE START OF A BYTE?
+                BEQ         SE92A           ; YES: TRY WHOLE BYTES
+SE923           PSHS        B
+                STA         VD7             ; SAVEL PIXEL MASK
                 JSR         >SE788          ; TURN ON PIXEL
                 LDA         VD7             ; GET OLD PIXEL MASK
                 JSR         ,U              ; MOVE TO NEXT ONE TO RIGHT
+                PULS        B
                 LEAY        -01,Y           ; DEC COUNTER
                 BNE         SE921           ; LOOP IF NOT DONE
                 RTS
+SE92A           CMPR        W,Y             ; A WHOLE BYTE LEFT?
+                BLO         SE923           ; NO
+                ORCC        #$50            ; NO INTERRUPTS; NO STACK IN TASK 1
+                LDA         #$01
+                STA         INIT1           ; TASK REGISTER 1: THE HI-RES SCREEN
+SE92B           LDA         ,X              ; NOTE ANY CHANGE
+                EORA        ALLCOL
+                ORA         CHGFLG
+                STA         CHGFLG
+                LDA         ALLCOL
+                STA         ,X+             ; A WHOLE BYTE OF PIXELS
+                SUBR        W,Y
+                BEQ         SE92C           ; DONE
+                CMPR        W,Y
+                BHS         SE92B           ; ANOTHER WHOLE BYTE
+SE92C           CLR         INIT1           ; TASK REGISTER 0
+                ANDCC       #$AF
+                TFR         B,A             ; THE LEFTMOST PIXEL'S MASK
+                CMPY        #0
+                BNE         SE923           ; THE PIXELS LEFT OVER
+                RTS
+; LEFTMOST PIXEL MASK AND PIXELS PER BYTE FOR HSCREEN 1-4
+HLTAB           FCB         $C0,4,$F0,2,$80,8,$C0,4
 SE92F           PULS        A,B             ; CLEAN UP STACK
 ; DRAW A VERTICAL LINE FROM VEREND TO VERBEG AT HORIZONTAL COORD HORBEG
 SE931           LDD         VERBEG          ; GET END VERTICAL COORDS
@@ -1569,7 +1640,7 @@ SE93E           TFR         D,Y             ; LENGTH OF LINE TO Y
 ; DRAW A LINE FROM (HORBEG, VERBEG) TO (HOREND, VEREND)
 SE94E           LDY         #SE9B8          ; POINT Y TO INCREMENT VERBEG (VERTICAL START COORD)
                 JSR         >SE9CD          ; CALCULATE VERTICAL DIFFERENCE (VEREND-VERBEG)
-                BEQ         SE906           ; DRAW A HORIZONTAL LINE IF DELTA V=0
+                LBEQ        SE906           ; DRAW A HORIZONTAL LINE IF DELTA V=0
                 BCC         SE95D           ; BRANCH IF VERTICAL END COORD > VERTICAL START COORD
                 LDY         #SE9C6          ; POINT Y TO DECR VERTICAL COORD
 SE95D           PSHS        B,A             ; SAVE DELTA V
