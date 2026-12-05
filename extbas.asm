@@ -88,7 +88,7 @@ L80B8           LDX         #XBWMST         ; GET EXBAS WARM START (RESET) VECTO
                 JMP         >LA0E2          ; SET WARM START FLAG, ENTER BASIC
 ; EXBAS WARM START ENTRY POINT
 ; -----------------------------------------------------------------------------
-                if          VEREXTBAS<20
+                iflt        VEREXTBAS-20
 ; -----------------------------------------------------------------------------
 XBWMST          NOP                         ;  WARM START ENABLE
 ; -----------------------------------------------------------------------------
@@ -109,7 +109,7 @@ XBWMST          FCB         $ff
 
 
 ; -----------------------------------------------------------------------------
-                if          VEREXTBAS<11
+                iflt        VEREXTBAS-11
 ; -----------------------------------------------------------------------------
 ; THIS CODE IS NOT USED BY ANY OF THE BASICS
 L80D0           LDA         PIA1+2          ; READ PIA PORT B
@@ -147,12 +147,12 @@ L80E8           FCC         "EXTENDED COLOR BASIC "
 
 
 ; -----------------------------------------------------------------------------
-                if          VEREXTBAS<11
+                iflt        VEREXTBAS-11
 ; -----------------------------------------------------------------------------
                 FCC         "1.0"           ; MINOR VERSION NUMBER
 ; -----------------------------------------------------------------------------
                 else
-                if          VEREXTBAS<20
+                iflt        VEREXTBAS-20
 ; -----------------------------------------------------------------------------
                 FCC         "1.1"           ; MINOR VERSION NUMBER
 ; -----------------------------------------------------------------------------
@@ -169,12 +169,12 @@ L80E8           FCC         "EXTENDED COLOR BASIC "
 L8100           FCB         CR
 
 ; -----------------------------------------------------------------------------
-                if          VEREXTBAS<11
+                iflt        VEREXTBAS-11
 ; -----------------------------------------------------------------------------
 L8101           FCC         "COPYRIGHT (C) 1981 BY TANDY" ; COPYRIGHT YEAR
 ; -----------------------------------------------------------------------------
                 else
-                if          VEREXTBAS<20
+                iflt        VEREXTBAS-20
 ; -----------------------------------------------------------------------------
 L8101           FCC         "COPYRIGHT (C) 1982 BY TANDY" ; COPYRIGHT YEAR
 ; -----------------------------------------------------------------------------
@@ -1509,13 +1509,13 @@ DLOAD           JSR         >LA429          ; CLOSE FILES
 
 
 ; -----------------------------------------------------------------------------
-                if          VEREXTBAS<20
+                iflt        VEREXTBAS-20
 ; -----------------------------------------------------------------------------
 
 
 
 ; -----------------------------------------------------------------------------
-                if          VEREXTBAS<11
+                iflt        VEREXTBAS-11
 ; -----------------------------------------------------------------------------
 ; the DLOAD bug. the code in version 1.0 did not allow for the fact
 ; that the current basic input character was not in ACCA following the
@@ -1563,7 +1563,7 @@ L8C44           JSR         >L8CD0          ; TRANSMIT FILE NAME AND READ IN FIL
 
 
 ; -----------------------------------------------------------------------------
-                if          VEREXTBAS<11
+                iflt        VEREXTBAS-11
 ; -----------------------------------------------------------------------------
                 BNE         L8C85           ; DLOADM
 ; -----------------------------------------------------------------------------
@@ -2324,7 +2324,7 @@ L9177           INCA                        ;  ADD ONE TO TENS DIGIT COUNTER
 
 
 ; -----------------------------------------------------------------------------
-                if          VEREXTBAS<11
+                iflt        VEREXTBAS-11
 ; -----------------------------------------------------------------------------
                 SUBB        #12             ; SUBTRACT 12 FROM EXPONENT AND ADD ONE TO TENS
                 BCC         L9177           ; DIGIT IF NO CARRY. TENS DIGIT DONE IF THERE IS A CARRY
@@ -3050,7 +3050,7 @@ PMODETOK        CMPA        #','            ; CHECK FOR COMMA - FIRST ARGUMENT M
 
 
 ; -----------------------------------------------------------------------------
-                if          VEREXTBAS<11
+                iflt        VEREXTBAS-11
 ; -----------------------------------------------------------------------------
 ; supposed to be start of graphic ram. patched later to not be hardcoded value
 ;
@@ -3135,7 +3135,7 @@ PCLEAR          JSR         EVALEXPB        ; EVALUATE EXPRESSION, RETURN VALUE 
 
 
 ; -----------------------------------------------------------------------------
-                if          VEREXTBAS<11
+                iflt        VEREXTBAS-11
 ; -----------------------------------------------------------------------------
 ; THIS CODE REFLECTS THE INFAMOUS PCLEAR BUG
                 LBLO        LB44A           ; IF TRYING TO CLEAR LESS THAN END OF CURRENT PAGE = 'ILLEGAL FUNCTION CALL'

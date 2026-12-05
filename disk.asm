@@ -7,7 +7,7 @@
 ; $Id: $
 
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 DHITOK          EQU         $E1             ; HIGHEST 1.1 DISK TOKEN
 CYEAR           EQU         '2
@@ -115,7 +115,7 @@ FCBLFT          EQU         24              ; NUMBER OF CHARACTERS LEFT IN BUFFE
 DCNVEC          FDB         DSKCON          ; DSKCON POINTER
 DSKVAR          FDB         DCOPC           ; ADDRESS OF DSKCON VARIABLES
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 DSINIT          FDB         DOSINI          ; DISK INITIALIZATION VECTOR
 DOSVEC          FDB         DOSCOM          ; DOS COMMAND VECTOR
@@ -152,7 +152,7 @@ LC03B           LDA         #$7E            ; OP CODE OF JMP INSTRUCTION
                 LDX         #DVEC22         ; GET ROM VALUE OF 'GET'/'PUT' RAM VECTOR
                 STX         RVEC22+1        ; SAVE IT IN RAM
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 LDX         #DVEC20         ; GET DISK COMMAND INTERPRETATION LOOP RAM VECTOR
                 STX         RVEC20+1        ; SAVE IN RAM VECTOR TABLE
@@ -200,7 +200,7 @@ LC061           STU         ,X++            ; SET USR VECTOR TO 'FC' ERROR
                 TFR         X,D             ; SAVE THE ADDRESS IN ACCD
                 TSTB                        ;  ON AN EVEN 256 BYTE BOUNDARY?
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 BEQ         LC0BD           ; YES
                 INCA                        ;  NO - ADD 256 TO ADDRESS
@@ -223,7 +223,7 @@ LC0C2           TFR         A,B             ; COPY ACCA TO ACCB
                 ADDA        #$06            ; ADD 1.5K (6 X 256 = ONE GRAPHICS PAGE)
                 STA         ENDGRP          ; SAVE NEW END OF GRAPHICS PAGE
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 JSR         [DSINIT]        ; INITIALIZE SWI2,3 JUMP ADDRESSES
 ; -----------------------------------------------------------------------------
@@ -253,7 +253,7 @@ LC0F0           CLR         NMIFLG          ; RESET NMI FLAG
 
 ; DISK BASIC COMMAND INTERP TABLES
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 LC109           FCB         20              ; 20 DISK BASIC 1.1 COMMANDS
 ; -----------------------------------------------------------------------------
@@ -280,7 +280,7 @@ LC113           FDB         DVEC0,DVEC1,DVEC2
 
 ; DISK BASIC COPYRIGHT MESSAGE
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 LC139           FCC         "DISK EXTENDED COLOR BASIC 1.1"
 ; -----------------------------------------------------------------------------
@@ -321,7 +321,7 @@ LC192           FCS         "DIR"           ; CE
                 FCS         "DSKO$"         ; E0
 
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 FCS         "DOS"           ; E1
 ; -----------------------------------------------------------------------------
@@ -351,7 +351,7 @@ LC1F1           FDB         DIR             ; DIR / CE
                 FDB         DSKO            ; DSKO$ / E0
 
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 FDB         DOS             ; DOS / E1
 ; -----------------------------------------------------------------------------
@@ -456,7 +456,7 @@ LC2C1           LEAS        $05,S           ; PURGE RETURN ADDRESS AND REGISTERS
                 BEQ         LC2EA           ; BRANCH IF END OF LINE
                 JSR         SYNCOMMA        ; SYNTAX CHECK FOR COMMA
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 JSR         >LB73D          ; EVALUATE EXPRESSION - RETURN IN (X)
                 TFR         X,D             ; SAVE RECORD NUMBER IN ACCD
@@ -617,7 +617,7 @@ LC3CF           PSHS        B               ; SAVE BYTE OFFSET ON STACK
 ; IF LAST USED SECTOR, CALCULATE HOW MANY BYTES ARE USED
 ; IF DATA IS BEING 'PUT' PASTH THE CURRENT END OF FILE
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 CMPD        #SECLEN         ; COMPARE TO ONE SECTOR'S LENGTH
                 BLS         LC405           ; BRANCH IF REMAINDER OF RECORD LENGTH WILL FIT IN THIS SECTOR
@@ -738,7 +738,7 @@ LC4C7           ASL         ,S              ; SET FILE TYPE TO OUTPUT
                 STX         V978            ; SAVE IT AS FIRST FREE DIRECTORY ENTRY
 
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 LC4E1           JSR         >LC567          ; SET UP NEW DIRECTORY ENTRY ON DISK
 ; -----------------------------------------------------------------------------
@@ -768,7 +768,7 @@ LC504           LDB         #2*29           ; 'OUT OF BUFFER SPACE' ERROR
 LC509           PSHS        B,A             ; SAVE END OF RANDOM BUFFER ON STACK
                 TST         V973            ; DID THIS FILE EXIST
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 BNE         LC514           ; BRANCH IF SO
                 BSR         LC567           ; SET UP NEW FILE IN DIRECTORY
@@ -1053,7 +1053,7 @@ LC71E           LDU         #DBUF0          ; POINT U TO DISK BUFFER 0 AND
                 JSR         >LA59A          ; MOVE ACCB BYTES FROM FAT RAM IMAGE TO DBUF0
 ; ZERO OUT ALL OF THE BYTES IN THE FAT SECTOR WHICH DO NOT CONTAIN THE GRANULE DATA
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 LC739           CLR         ,U+             ; CLEAR A BYTE
                 CMPU        #DBUF0+SECLEN   ; FINISHED THE WHOLE SECTOR?
@@ -1243,7 +1243,7 @@ DVEC6           LDA         #OUTFIL         ; OUTPUT FILE TYPE
 ; THIS IS THE SAME AS LEAS 2,S AND PSHS X
                 JSR         >LC744          ; POINT X TO FCB
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 PSHS        B,A             ; SAVE ACCB AND FILE TYPE ON STACK
                 LDA         FCBTYP,X        ; GET FILE TYPE
@@ -1269,7 +1269,7 @@ LC866           PULS        A,X,PC          ; RETURN
 ; -----------------------------------------------------------------------------
 
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 LC868           LDX         $04,S           ; GET CALLING ADDRESS FROM THE STACK AND
                 CMPX        #LB00C          ; RETURN UNLESS COMING FROM
@@ -1289,7 +1289,7 @@ LC881           LDX         #LB01E          ; GET MODIFIED REENTRY POINT INTO BA
 ; -----------------------------------------------------------------------------
 
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 NEAREST_RTS     set         LC8AF
 ; -----------------------------------------------------------------------------
@@ -1323,7 +1323,7 @@ DVEC11          TST         DEVNUM          ; CHECK DEVICE NUMBER AND RETURN
 LC8AF           RTS                         ; = DO A BREAK CHECK IF DISK FILE
 
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 ; COMMAND INTERPRETATION RAM HOOK
 DVEC20          LEAS        $02,S           ; PURGE RETURN ADDRESS OFF OF THE STACK
@@ -1383,7 +1383,7 @@ DVEC14          LEAS        $02,S           ; PURGE RETURN ADDRESS OFF OF THE ST
                 LDB         FCBTYP,X        ; GET FILE TYPE
                 CMPB        #RANFIL         ; RANDOM FILE?
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 LBEQ        LA616           ; 'FM' BAD FILE MODE ERROR IF RANDOM
 ; -----------------------------------------------------------------------------
@@ -1637,7 +1637,7 @@ LCB06           STX         FCBTMP          ; SAVE FILE BUFFER POINTER
                 LDA         #$80            ; SET THE PRE-SAVED BIT TO INDICATE THAT THE DATA
 ; HAS ALREADY BEEN SAVED ON DISK
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 ORA         FCBCPT,X        ; 'OR' IN THE FULL SECTOR FLAG
 ; -----------------------------------------------------------------------------
@@ -1652,7 +1652,7 @@ LCB06           STX         FCBTMP          ; SAVE FILE BUFFER POINTER
                 INC         FATCON,X        ; INCREMENT GRANULE DATA (ADD ONE SECTOR TO LAST
 ; GRANULE) SKIP PAST THE SIX FAT CONTROL BYTES
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 LCB2E           JMP         >LCBC3          ; UPDATE FAT AND DIRECTORY
 LCB31           CMPA        #RANFIL         ; RANDOM FILE?
@@ -1672,7 +1672,7 @@ LCB31           CMPA        #RANFIL         ; RANDOM FILE?
                 LEAY        D,X             ; POINT Y TO END OF RANDOM FILE BUFFER
                 PSHS        Y,X,B,A         ; SAVE POINTERS ON STACK
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 LEAY        ,S              ; POINT Y CURRENT STACK POINTER
 ; -----------------------------------------------------------------------------
@@ -1690,7 +1690,7 @@ LCB4E           LEAU        $05,U           ; MOVE POINTER TO NEXT VARIABLE
 LCB52           PULS        U               ; GET ADDRESS OF NEXT ARRAY TO U
 LCB54           CMPU        ARYEND          ; COMPARE TO END OF ARRAYS
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 BEQ         LCB93           ; BRANCH IF END OF ARRAYS
 ; -----------------------------------------------------------------------------
@@ -1725,7 +1725,7 @@ LCB76           LDX         $02,U           ; POINT X TO START OF STRING
                 CMPX        RNBFAD          ; COMPARE TO START OF FREE RANDOM FILE BUFFER AREA
                 BHS         LCB8B           ; RETURN IF > START OF FREE RANDOM FILE BUFFER AREA
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 CMPX        $02,Y           ; COMPARE TO START OF THIS FILE'S RANDOM BUFFER
                 BLO         LCB8B           ; RETURN IF < START OF THIS FILE'S RANDOM BUFFER
@@ -1753,7 +1753,7 @@ LCB8C           CLR         ,U              ; CLEAR THE LENGTH OF THE STRING
                 CLR         $03,U           ; OF THE STRING
                 RTS
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 ; REMOVE RESERVED SPACE IN RANDOM FILE BUFFER FOR A 'CLOSED' RANDOM FILE
 ; ADJUST THE START OF RANDOM FILE BUFFER POINTER IN ALL RANDOM FCBS
@@ -1879,7 +1879,7 @@ LCC6A           PULS        A,B,X,PC
 LCC6C           PSHS        U,Y             ; SAVE REGISTERS
                 STA         SECLEN+FCBCON-1,X ; STORE LAST CHARACTER IN BUFFER
 ; -----------------------------------------------------------------------------
-                if          VERDISK<11
+                IFLT        VERDISK-11
 ; -----------------------------------------------------------------------------
                 JSR         LC685           ; INCREMENT RECORD NUMBER
 ; -----------------------------------------------------------------------------
@@ -1899,7 +1899,7 @@ LCC6C           PSHS        U,Y             ; SAVE REGISTERS
                 BLO         LCC99           ; BRANCH IF NOT AT END OF GRANULE
 
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 DEC         FCBSEC,Y        ; DECREMENT SECTOR NUMBER AND INCREMENT ERROR FLAG IN
                 INC         FCBCPT,Y        ; CASE ERROR FOUND WHILE LOOKING FOR NEXT GRANULE
@@ -2111,7 +2111,7 @@ MKN             JSR         >LB143          ; 'TM' ERROR IF VALTYP=STRING
                 JMP         >LB69B          ; SAVE STRING DESCRIPTOR ON STRING STACK
 ; LOC COMMAND
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 LOC             BSR         LCE19           ; POINT X TO FILE BUFFER
                 LDD         FCBREC,X        ; GET RECORD NUMBER (RANDOM FILE) OR SECTOR CTR (SEQUENTIAL)
@@ -2544,7 +2544,7 @@ FILES           JSR         >L95AC          ; RESET SAM DISPLAY PAGE AND VDG MOD
 LD181           JSR         SYNCOMMA        ; SYNTAX CHECK FOR COMMA
                 JSR         >LB3E6          ; EVALUATE EXPRESSION, RETURN VALUE IN ACCD
 ; -----------------------------------------------------------------------------
-                if          VERDISK<11
+                IFLT        VERDISK-11
 ; -----------------------------------------------------------------------------
                 ADDD        #$0001          ; ADD ONE BYTE
 ; -----------------------------------------------------------------------------
@@ -2568,7 +2568,7 @@ LD199           ADDD        #FCBLEN         ; FCBLEN REQUIRED FOR EACH BUFFER
 ; (COPY, BACKUP, MERGE ETC.) MAY ACCESS THIS BUFFER.
                 TSTB                        ;  AT AN EXACT 256 BYTE BOUNDARY?
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 BEQ         LD1A8           ; YES
                 INCA                        ;  NO - ADD 256
@@ -2609,7 +2609,7 @@ LD1AF           STA         ,S              ; SAVE MS BYTE OF NEW GRAPHIC RAM ST
                 STB         FCBACT          ; NUMBER OF FILE BUFFERS
                 STU         FCBADR          ; START OF FILE BUFFERS
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 LDA         CURLIN          ; GET CURRENT LINE NUMBER
                 INCA                        ;  ARE WE IN DIRECT MODE?
@@ -2843,7 +2843,7 @@ LD3CE           BSR         LD399           ; SAVE DESTINATION FILENAME.EXT & DR
 ; COUNT THE NUMBER OF SECTORS WORTH OF FREE RAM AVAILABLE
                 CLR         ,-S             ; CLEAR A SECTOR COUNTER ON THE STACK
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 LEAX        -SECLEN,S       ; POINT X ONE SECTOR LENGTH DOWN FROM THE TOP OF STACK
 ; -----------------------------------------------------------------------------
@@ -3117,7 +3117,7 @@ LD5CE           INCA                        ;  INCREMENT PHYSICAL SECTOR NUMBER 
                 LDA         #$00            ; YOU COULD DELETE THIS INSTRUCTION AND CHANGE FOLLOWING STA TO CLR
                 STA         DCOPC           ; RESTORE HEAD TO TRACK ZERO DSKCON OP CODE
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 CLR         DCTRK           ; SET DSKCON TRACK VARIABLE TO TRACK ZERO
 ; -----------------------------------------------------------------------------
@@ -3129,7 +3129,7 @@ LD5CE           INCA                        ;  INCREMENT PHYSICAL SECTOR NUMBER 
                 STA         FDCREG          ;
                 JSR         >LD7D1          ; CHECK DRIVE READY - WAIT UNTIL READY
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
                 BEQ         LD620           ; BRANCH IF DRIVES READY
                 JMP         >LD688          ; ERROR IF DRIVES NOT READY
@@ -3263,7 +3263,7 @@ LD6D4           FCB         8,0             ; SYNC FIELD
                 FCB         1,$F7           ; CRC REQUEST
                 FCB         24,$4E          ; GAP III (POST DATA GAP)
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 ; DOS COMMAND
 DOS             BNE         LD742           ; RETURN IF ARGUMENT GIVEN
@@ -3513,7 +3513,7 @@ DIRQSV          LDA         PIA0+3          ; 63.5 MICRO SECOND OR 60 HZ INTERRU
 LD8CD           JMP         >L8955          ; JUMP TO EXTENDED BASIC'S IRQ HANDLER
 
 ; -----------------------------------------------------------------------------
-                if          VERDISK>10
+                ifgt        VERDISK-10
 ; -----------------------------------------------------------------------------
 
 ; THIS IS THE END OF DISK BASIC (EXCEPT FOR THE DOS COMMAND AT $DF00).
