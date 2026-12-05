@@ -48,8 +48,8 @@ stock ROM, BASIC runs about twice as fast. The speed-ups are:
 - hi-res graphics: `HCLS` with stack blasting, solid lines and boxes a byte
   at a time, and `HGET` and `HPUT` a row at a time
 
-Every result is bit for bit the same as the stock ROM's. The tests check
-this.
+Apart from the bug fixes, every result is bit for bit the same as the stock
+ROM's. The tests check this.
 
 | Test | Same clock as stock | At double speed, vs stock at normal | At turbo, vs stock at normal |
 |---|---|---|---|
@@ -89,6 +89,8 @@ The overall figure is the geometric mean.
   routine there is at its stock address. `tests/layout.sh` checks this.
 - Super Extended BASIC's routines have moved. Its RAM hooks and vectors
   have not.
+- HDB-DOS's DriveWire transfers are timed loops and fail in native mode and at
+  turbo. Use `SPEED 1,0` for now.
 - Some new code runs in 6309 native mode. The floating point routines and the
   variable and line lookups use the W register without saving it, so
   machine code that keeps something in W must save it before calling them.
