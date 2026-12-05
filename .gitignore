@@ -3,3 +3,5 @@
 auto_*
 a09
 a.out
+src/*.rom
+src/*.lst
