@@ -2126,7 +2126,7 @@ LAEA4           JSR         GETCCH          ; GET CURRENT INPUT CHAR
 ; DONT START LOOKING FROM
 ; START OF PROGRAM
                 LDX         TXTTAB          ; BEGINNING OF PROGRAM
-LAEB6           JSR         >LAD05          ; GO FIND A LINE NUMBER
+LAEB6           JSR         >LNFND          ; GO FIND A LINE NUMBER (NEW: CACHED, WAS LAD05)
                 BCS         LAED2           ; UNDEFINED LINE NUMBER
 LAEBB           LEAX        -1,X            ; MOVE BACK TO JUST BEFORE START OF LINE
                 STX         CHARAD          ; RESET BASICS INPUT POINTER

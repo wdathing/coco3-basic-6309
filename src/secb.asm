@@ -985,16 +985,20 @@ SE4C7           TFR         X,D             ; SAVE THE ON ERROR DESTINATION LINE
 BAS20ERR        FCC         "HR"            ; 38 HIRES GRAHICS ERROR
 SE4CE           FCC         "HP"            ; 39 HIRES TEXT ERROR
 ; LINE INTO 'NEW' FROM $AD3F
-ALINK19         PSHS        B,A             ; SAVE THE CONTENTS OF ACCD
+ALINK19         PSHS        X,B,A           ; SAVE THE CONTENTS OF ACCD (NEW: AND X)
                 CLRA                        ;
                 CLRB                        ;
                 STD         OLDPTR          ; RESET 'CONT' ADDRESS SO THAT YOU CAN'T CONTINUE
                 STD         >H.ONBRK        ; RESET THE ON BRK ADDRESS TO ZERO: NON-INITIALIZED
                 STD         >H.ONERR        ; RESET THE ON ERROR ADDRESS TO ZERO: NON-INITIALIZED
                 STD         >H.ERLINE       ; RESET THE ERLIN LINE NUMBER TO ZERO: NO ERROR
+                LDX         #LN.TAB         ; NEW: EMPTY THE LINE CACHE (ADDRESS 0 IS NEVER A LINE)
+ALNK19          STD         ,X++
+                CMPX        #LN.TAB+32
+                BNE         ALNK19
                 LDA         #$FF            ; INDICATES NO ERROR
                 STA         >H.ERROR        ; RESET ERROR NUMBER TO NO ERROR
-                PULS        A,B             ; RESTORE ACCD
+                PULS        A,B,X           ; RESTORE ACCD
                 JMP         LAD43           ; JUMP TO THE END OF THE NEW COMMAND ($AD43)
 ; ERNO
 ERNO            CLRA                        ;  CLEAR THE MS BYTE OF ACCD
@@ -3787,6 +3791,50 @@ BRKFST          TST         >KEY.OK         ; KEY MEMORY CLEAR?
                 CLRA                        ; NO KEY; Z SET
                 RTS
 BRKFS1          JMP         KEYIN
+; FIND LINE NUMBER ACCD FOR GOTO, GOSUB, THEN AND ON..GOTO (REPLACES LAD05 THERE):
+; BASIC SEARCHED THE PROGRAM FROM THE START, OR FROM THE NEXT LINE FOR A HIGHER
+; NUMBER. 8 (NUMBER, ADDRESS) ENTRIES, HASHED ON THE NUMBER, ARE EMPTIED WHENEVER
+; THE PROGRAM CAN HAVE CHANGED (ALINK19: NEW, RUN, CLEAR, LINE EDITS, LOAD), AND
+; AN ENTRY COUNTS ONLY IF ITS ADDRESS IS IN THE PROGRAM AND THE LINE THERE HAS
+; THE NUMBER. RETURNS AS LAD05 DOES: X THE LINE, U ITS LINK, CARRY CLEAR IF FOUND.
+LNFND           TFR         D,W
+                TFR         B,A             ; THE ENTRY
+                ANDA        #7
+                LSLA
+                LSLA
+                LDU         #LN.TAB
+                LEAU        A,U
+                TFR         W,D
+                CMPD        ,U              ; THIS LINE?
+                BNE         LNFND2
+                PSHS        X
+                LDX         2,U             ; ITS ADDRESS
+                CMPX        TXTTAB          ; IN THE PROGRAM?
+                BLO         LNFND1
+                CMPX        VARTAB
+                BHS         LNFND1
+                CMPD        2,X             ; AND STILL THAT LINE?
+                BNE         LNFND1
+                LEAS        2,S
+                LDU         ,X              ; ITS LINK, AS LAD05 LEAVES U
+                CMPD        2,X             ; AND THE FLAGS: FOUND
+                RTS
+LNFND1          PULS        X
+LNFND2          JSR         LAD05           ; SEARCH
+                BCS         LNFND3          ; NOT THERE
+                TFR         D,W             ; REMEMBER IT
+                PSHS        U
+                ANDB        #7
+                LSLB
+                LSLB
+                LDU         #LN.TAB
+                LEAU        B,U
+                STW         ,U
+                STX         2,U
+                TFR         W,D
+                PULS        U
+                CMPD        2,X             ; THE FLAGS: FOUND
+LNFND3          RTS
 ; VARIABLE LOOKUP (REPLACES THE SEARCH AT LB38B): BASIC SEARCHED THE VARIABLE TABLE
 ; FROM THE START EVERY TIME. A SIMPLE VARIABLE DOES NOT MOVE WHILE VARTAB DOES NOT,
 ; SO A CACHE ENTRY (NAME, VALUE ADDRESS) IS GOOD IF VARTAB IS THE SAME AS WHEN THE
@@ -3969,6 +4017,7 @@ SPD.DSK         EQU         $FEE9           ; 2 BYTES: DSKCON+4, WHEN DSKPAT PAT
 KEY.OK          EQU         $FEEB           ; NONZERO: KEYIN FOUND NO KEY DOWN AND THE KEY MEMORY CLEAR
 VC.TAB          EQU         $FE70           ; 64 BYTES: VARIABLE CACHE, 16 x (NAME, VALUE ADDRESS)
 VC.VT           EQU         $FEB0           ; 2 BYTES: VARTAB WHEN THE CACHE WAS EMPTIED
+LN.TAB          EQU         $FEB2           ; 32 BYTES: LINE CACHE, 8 x (LINE NUMBER, LINE ADDRESS)
 INT.FLAG        EQU         $FEED           ; INTERRUPT VALID FLAG. 0=NOT VALID, $55=VALID
 
 INT.JUMP        EQU         $FEEE
