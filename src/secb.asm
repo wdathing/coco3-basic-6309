@@ -248,6 +248,7 @@ SC19A           LDX         #PALETREG       ; POINT X TO THE PALETTE REGISTERS
                 LDB         #16             ; 16 PALETTE REGISTERS
                 BSR         MOVE.XY         ; FILL THE PALETTE REGISTERS FROM THEIR IMAGE
                 LEAS        $01,S           ; REMOVE THE TEMPORARY STORAGE BYTE
+                LBSR        SPDDET          ; NEW: RUN AT THE FASTEST SPEED THE MACHINE HAS
                 JMP         RESVEC          ; JUMP TO THE COCO 2 RESET ENTRY POINT
 ; COPY DATA POINTED TO BY (Y) FROM ROM TO RAM UNTIL THE ADDRESS IN
 ; (X) IS REACHED; PSHING AND PULING FROM U OR S WOULD BE MUCH MORE EFFICIENT
@@ -354,6 +355,39 @@ SC351           FCB         $03              ; NUMBER OF BYTES TO PATCH (JUST JM
                 JMP         >SHOWDM21        ; SHOW STARTUP MESSAGE DISK BASIC 2.1
 SC355           FCB         $03              ; NUMBER OF BYTES TO PATCH (JUST JMP INSTRUCTION BELOW)
                 JMP         >SHOWDM20        ; SHOW STARTUP MESSAGE DISK BASIC 2.0
+; NEW: FIND THE FASTEST SPEED AND SET IT. COUNT LOOPS OVER ONE VIDEO FIELD AT
+; FAST SPEED, THEN AFTER ASKING FOR TURBO: A GIME-Z RUNS ABOUT 1.6 TIMES AS MANY.
+SPDDET          LDA         #1
+                STA         SAMREG+25       ; FAST SPEED (ANY VALUE BUT $5A)
+                BSR         SPDFLD          ; COUNT LOOPS IN ONE FIELD
+                PSHS        X
+                LDA         #$5A            ; ASK FOR TURBO
+                STA         SAMREG+25
+                BSR         SPDFLD
+                LDD         ,S              ; FAST COUNT
+                LSRA
+                RORB
+                LSRA
+                RORB                        ; A QUARTER OF IT
+                ADDD        ,S++            ; 1.25 TIMES THE FAST COUNT
+                PSHS        D
+                CMPX        ,S++            ; DID TURBO RUN FASTER THAN THAT?
+                LDA         #1              ; FAST
+                BLS         SPDDT1          ; NO
+                INCA                        ; TURBO
+SPDDT1          STA         >SPD.MAX
+                STA         >SPD.CUR
+                JMP         SPDCLR          ; NO SLOW-DOWNS; SET THE SPEED (ABSOLUTE: THIS CODE RUNS AT $4000)
+; COUNT LOOPS UNTIL THE NEXT FIELD SYNC (PIA0 CB1 FLAG); RETURN THE COUNT IN X
+SPDFLD          LDA         PIA0+2          ; CLEAR THE FIELD SYNC FLAG
+SPDFL1          TST         PIA0+3          ; WAIT FOR A FIELD TO START
+                BPL         SPDFL1
+                LDA         PIA0+2          ; CLEAR THE FLAG
+                LDX         #0
+SPDFL2          LEAX        1,X
+                TST         PIA0+3
+                BPL         SPDFL2          ; UNTIL THE NEXT ONE
+                RTS
 ; INTERRUPT VECTOR IMAGES
 ; THESE LBRAs WILL LINK TO BASIC'S RAM INTERRUPT VECTORS AT $100
 INTIMAGE        FCB         $55             ; VALIDITY FLAG (INTERRUPT VECTORS VALID/INVALID)
@@ -876,7 +910,8 @@ SE466           JSR         LAD05           ; SEARCH FOR THE PROGRAM LINE NUMBER
                 LBCS        SE51E           ; BRANCH IF LINE NUMBER NOT FOUND
                 JMP         LAEBB           ; RESET BASIC'S INPUT POINTER AND RETURN ($AEBB)
 ; ERROR SERVICING ROUTINE PATCH ENTERED FROM $AC46
-ALINK20         CLR         >H.ERRBRK       ; SET THE ERROR/BREAK FLAG TO ERROR (0)
+ALINK20         LBSR        SPDCLR          ; NEW: BACK TO FULL SPEED
+                CLR         >H.ERRBRK       ; SET THE ERROR/BREAK FLAG TO ERROR (0)
                 LDA         CURLIN          ; GET THE CURRENT LINE NUMBER
                 INCA                        ;  CHECK FOR DIRECT MODE
                 BEQ         SE47D           ; BRANCH IF DIRECT MODE
@@ -945,7 +980,8 @@ ERLIN           LDD         >H.ERLINE       ; GET THE LINE NUMBER WHERE THE ERRO
                 STD         FPA0+2          ; CONVERT IT TO AN UNSIGNED FLOATING POINT NUMBER
                 JMP         >L880E          ; (FIXED: WAS GIVABF, SIGNED, SO LINES OVER 32767 WERE NEGATIVE)
 ; BASIC'S MAIN LOOP IN THE DIRECT MODE PATCH ENTERED FROM $AC73
-ALINK21         JSR         SETTEXT         ; SET UP HI-RES TEXT MODE IF ENABLED
+ALINK21         LBSR        SPDCLR          ; NEW: BACK TO FULL SPEED
+                JSR         SETTEXT         ; SET UP HI-RES TEXT MODE IF ENABLED
                 JSR         LB95C           ; SET UP VARIOUS PRINT PARAMETERS
                 ORCC        #$50            ; DISABLE IRQ, FIRQ
                 LDA         #BLOCK6.4       ; GET/PUT BUFFER BLOCK
@@ -3425,6 +3461,94 @@ SFA06           PULS        B               ; GET THE NEW ATTRIBUTE BYTE FROM TH
                 STB         >H.CRSATT       ; AND SAVE IT AS THE CURSOR ATTRIBUTES
                 RTS
 
+; -----------------------------------------------------------------------------
+; 6309 / GIME-Z SPEED MANAGER (NEW)
+; BASIC RUNS AT SPD.CUR (0 = NORMAL 0.89 MHZ, 1 = FAST 1.79 MHZ, 2 = TURBO 2.86 MHZ
+; ON A GIME-Z). CODE WHOSE TIMING COUNTS CPU CYCLES (CASSETTE, THE BIT BANGER
+; PRINTER, SOUND, PLAY AND THE LA7D3 DELAY LOOP) DROPS TO NORMAL SPEED WHILE IT RUNS:
+; SPD.SLO COUNTS THE NESTED SLOW-DOWNS AND SPD.CAS IS SET WHILE THE CASSETTE
+; MOTOR IS ON. BOTH ARE RESET AT THE OK PROMPT AND BY ANY ERROR.
+; ALL THESE ROUTINES PRESERVE EVERY REGISTER, CC INCLUDED.
+; SET THE SPEED THE STATE CALLS FOR
+SPDSET          PSHS        CC,A
+SPDST1          CLRA                        ; NORMAL SPEED...
+                TST         >SPD.SLO        ; ...IF SOMETHING WANTS IT SLOW
+                BNE         SPDST2
+                TST         >SPD.CAS        ; ...OR THE CASSETTE MOTOR IS ON
+                BNE         SPDST2
+                LDA         >SPD.CUR        ; OTHERWISE THE SPEED ASKED FOR
+SPDST2          STA         >SPD.NOW        ; THE SPEED IN USE
+                BEQ         SPDST4          ; BRANCH IF NORMAL
+                STA         >SAMREG+25      ; FAST: ANY VALUE BUT $5A ($01 OR $02 HERE)
+                DECA                        ; WAS IT TURBO?
+                BEQ         SPDST3          ; NO
+                LDA         #$5A            ; GIME-Z: $5A TO $FFD9 WHEN FAST GIVES TURBO
+                STA         >SAMREG+25
+SPDST3          PULS        CC,A,PC
+SPDST4          STA         >SAMREG+24      ; NORMAL SPEED
+                PULS        CC,A,PC
+; DROP TO NORMAL SPEED UNTIL THE MATCHING SPDRST
+SLOWDN          PSHS        CC,A
+                INC         >SPD.SLO
+                BRA         SPDST1
+; UNDO ONE SLOWDN
+SPDRST          PSHS        CC,A
+                TST         >SPD.SLO
+                BEQ         SPDST1          ; NOTHING TO UNDO
+                DEC         >SPD.SLO
+                BRA         SPDST1
+; FORGET ALL SLOW-DOWNS: AT THE OK PROMPT AND ON ERRORS
+SPDCLR          PSHS        CC,A
+                CLRA
+                STA         >SPD.SLO
+                STA         >SPD.CAS
+                BRA         SPDST1
+; DELAY WHILE X COUNTS DOWN TO ZERO, AT NORMAL SPEED (REPLACES LA7D3)
+DELAYW          TST         >SPD.NOW        ; ALREADY AT NORMAL SPEED?
+                BEQ         DLYRAW          ; YES: THE PLAIN LOOP
+                BSR         SLOWDN
+                BSR         DLYRAW
+                BRA         SPDRST          ; RETURNS WITH X = 0 AND Z SET, AS LA7D3 DID
+; THE ORIGINAL DELAY LOOP, AT WHATEVER SPEED IS SET
+DLYRAW          LEAX        -1,X
+                BNE         DLYRAW
+                RTS
+; CASSETTE MOTOR ON (REPLACES LA7CA'S LDA PIA1+1)
+CASONW          PSHS        A
+                LDA         #1
+                STA         >SPD.CAS
+                PULS        A
+                BSR         SPDSET
+                LDA         PIA1+1          ; THE INSTRUCTION REPLACED
+                JMP         LA7CA+3
+; CASSETTE MOTOR OFF (REPLACES LA7E9'S ANDCC #$AF AND LDA PIA1+1)
+CASOFW          CLR         >SPD.CAS
+                BSR         SPDSET
+                ANDCC       #$AF            ; THE INSTRUCTIONS REPLACED
+                LDA         PIA1+1
+                JMP         LA7E9+5
+; LINE PRINTER (BIT BANGER) OUTPUT (REPLACES LA2BF'S PSHS AND ORCC)
+PRNTW           BSR         SLOWDN
+                BSR         PRNTW1
+                BRA         SPDRST
+PRNTW1          PSHS        X,B,A,CC        ; THE INSTRUCTIONS REPLACED
+                ORCC        #$50
+                JMP         LA2C3
+; SOUND (REPLACES SOUND'S FIRST TWO INSTRUCTIONS)
+SOUNDW          BSR         SLOWDN
+                BSR         SOUNDW1
+                BRA         SPDRST
+SOUNDW1         JSR         LA942           ; THE INSTRUCTIONS REPLACED
+                STB         SNDTON
+                JMP         SOUND+4
+; PLAY (REPLACES PLAY'S FIRST TWO INSTRUCTIONS)
+PLAYW           LBSR        SLOWDN
+                BSR         PLAYW1
+                LBRA        SPDRST
+PLAYW1          LDX         ZERO            ; THE INSTRUCTIONS REPLACED
+                LDB         #$01
+                JMP         PLAY+4
+
 ; (ABOUT 1K OF UNUSED BYTES, NEVER REFERENCED, WERE HERE; REMOVED TO MAKE ROOM)
 
 ; START OF ADDITIONAL VARIABLES USED BY SUPER EXTENDED BASIC
@@ -3449,6 +3573,12 @@ H.ONBRKS        EQU         $FE15           ; ON BRK SOURCE LINE NUMBER
 H.ERRBRK        EQU         $FE17           ; STILL UNKNOWN, HAS TO DO WITH ERR, BRK
 H.PCOUNT        EQU         $FE18           ; PRINT COUNT, CHARACTERS TO BE HPRINTED
 H.PBUF          EQU         $FE19           ; PRINT BUFFER, HPRINT CHARS. STORED HERE
+; NEW: SPEED MANAGER VARIABLES (THE HPRINT BUFFER ENDS BY $FE68)
+SPD.CUR         EQU         $FEE0           ; SPEED ASKED FOR: 0 NORMAL, 1 FAST, 2 TURBO
+SPD.MAX         EQU         $FEE1           ; FASTEST SPEED THIS MACHINE HAS
+SPD.SLO         EQU         $FEE2           ; NESTED SLOW-DOWNS IN PROGRESS
+SPD.CAS         EQU         $FEE3           ; NONZERO WHILE THE CASSETTE MOTOR IS ON
+SPD.NOW         EQU         $FEE4           ; SPEED IN USE
 INT.FLAG        EQU         $FEED           ; INTERRUPT VALID FLAG. 0=NOT VALID, $55=VALID
 
 INT.JUMP        EQU         $FEEE

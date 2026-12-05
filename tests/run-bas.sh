@@ -7,7 +7,8 @@
 #
 # usage: tests/run-bas.sh PROG.bas [xroar options...]
 #   XROAR  emulator to run (default: xroar)
-#   SPEED  slow, fast or turbo (turbo needs -machine-opt gimez); default slow
+#   SPEED  slow, fast, turbo (needs -machine-opt gimez) or boot (as the ROM
+#          leaves it); default slow
 #   ROM    32K CoCo 3 ROM image to use instead of the stock one
 #   SNAP   keep the snapshot in this file (for hscreen.py)
 #   TIMEOUT  seconds before giving up (default 300)
@@ -21,7 +22,8 @@ else
 	trap 'rm -f "$snap"' EXIT
 fi
 case ${SPEED:-slow} in
-	slow)  pre='' ;;
+	slow)  pre='POKE65496,0:' ;;
+	boot)  pre='' ;;
 	fast)  pre='POKE65497,0:' ;;
 	turbo) pre='POKE65497,0:POKE65497,90:' ;;
 	*) echo "bad SPEED" >&2; exit 2 ;;

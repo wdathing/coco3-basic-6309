@@ -3513,8 +3513,8 @@ L9A12           JSR         [VD9]           ; GET THE ADDR AND PIXEL MASK
                 CMPA        $01,S           ; COMPARE IT TO BORDER COLOR; Z FLAG = 1 IF MATCH
                 PULS        A,B,PC          ; RESTORE MASK AND BORDER PIXEL - THEN RETURN
 ; PLAY
-PLAY            LDX         ZERO            ; DEFAULT VALUES FOR LENGTH OF PLAY COMMAND AND ADDRESS
-                LDB         #$01            ; OF START OF PLAY STRING IF USED FOR PLAY (NULL STRING)
+PLAY            JMP         PLAYW           ; NEW: AT NORMAL SPEED (WAS LDX ZERO; LDB #$01)
+                FCB         $01             ; LEFT OVER FROM LDB #$01
                 PSHS        X,B             ; SAVE DEFAULT VALUES
                 JSR         >LB156          ; EVALUATE EXPRESSION
                 CLRB                        ;

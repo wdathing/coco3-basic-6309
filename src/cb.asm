@@ -469,8 +469,8 @@ LA2AA           STB         BLKTYP          ; BLOCK NUMBER
                 PULS        A,Y,U           ; RESTORE REGISTERS
                 JMP         >LA650          ; RESET BUFFER POINTERS
 ; SOFTWARE UART TO L1NE PRINTER
-LA2BF           PSHS        X,B,A,CC        ; SAVE REGISTERS AND INTERRUPT STATUS
-                ORCC        #$50            ; DISABLE IRQ,FIRQ
+LA2BF           JMP         PRNTW           ; NEW: AT NORMAL SPEED (WAS PSHS X,B,A,CC; ORCC #$50)
+                FCB         $50             ; LEFT OVER FROM ORCC #$50
 ; -----------------------------------------------------------------------------
 ; -----------------------------------------------------------------------------
 ; -----------------------------------------------------------------------------
@@ -517,7 +517,7 @@ LA2FD           STB         DA              ; STORE TO THE D/A CONVERTER REGISTE
 LA302           LDX         LPTBTD          ; GET BAUD RATE
                 FCB         SKP2            ; SKIP NEXT TWO BYTES
 LA305           LDX         LPTLND          ; PRINTER CARRIAGE RETURN DELAY
-                JMP         >LA7D3          ; DELAY ON DECREMENTING X
+                JMP         >DLYRAW         ; NEW: DELAY ON DECREMENTING X (ALREADY AT NORMAL SPEED)
 ; PUT A CHARACTER ON THE SCREEN
 LA30A           JMP         L8C36+1         ; CoCo 3 patch 22: PUT A CHARACTER ON THE SCREEN
                 FCB         $88             ; LEFT OVER FROM 'LDX CURPOS'; UNUSED
@@ -1185,14 +1185,13 @@ MOTOR           TFR         A,B             ; SAVE CURRENT TOKEN IN ACCB
                 BEQ         LA7E9           ; YES
                 CMPB        #$88            ; ON TOKEN
                 JSR         >LA5C9          ; SYNTAX ERROR IF IT WASNT ON OR OFF
-LA7CA           LDA         PIA1+1          ; READ CRA OF U4
+LA7CA           JMP         CASONW          ; NEW: NORMAL SPEED WITH THE MOTOR ON (WAS LDA PIA1+1)
                 ORA         #$08            ; TURN ON BIT 3 WHICH ENABLES MOTOR DELAY
                 BSR         LA7F0           ; PUT IT BACK
 LA7D1           LDX         ZERO            ; GET READY TO WAIT A WHILE
 ; DELAY WHILE DECREMENTING X TO ZERO
-LA7D3           LEAX        -1,X            ; DECREMENT X
-                BNE         LA7D3           ; BRANCH IF NOT ZERO
-                RTS
+LA7D3           JMP         DELAYW          ; NEW: DELAY AT NORMAL SPEED (WAS LEAX -1,X; BNE LA7D3; RTS)
+                FCB         $FC,$39         ; LEFT OVER FROM BNE LA7D3 AND RTS
 ; SEND SYNCLN $55S TO TAPE
 WRLDR           ORCC        #$50            ; DISABLE INTERRUPTS
                 BSR         LA7CA           ; TURN ON TAPE DECK MOTOR
@@ -1205,8 +1204,8 @@ LA7DE           BSR         LA828           ; SEND $55 TO TAPE
 LA7E5           BSR         WRLDR           ; WRITE SYNC BYTES TO TAPE
 LA7E7           BSR         SNDBLK          ; GO WRITE A BLOCK
 ; TURN OFF TAPE DECK MOTOR
-LA7E9           ANDCC       #$AF            ; ENABLE IRQ,FIRQ
-                LDA         PIA1+1          ; READ CRA OF U4
+LA7E9           JMP         CASOFW          ; NEW: RESTORE SPEED (WAS ANDCC #$AF; LDA PIA1+1)
+                FDB         PIA1+1          ; LEFT OVER FROM LDA PIA1+1
                 ANDA        #$F7            ; TURN OFF BIT 3
 LA7F0           STA         PIA1+1          ; PUT IT BACK
                 RTS
@@ -1397,8 +1396,8 @@ LA942           JSR         >LB70B          ; EVALUATE EXPRESSION, RETURN VALUE 
                 BNE         LA984           ; RETURN IF NON ZERO
 LA948           JMP         >LB44A          ; ILLEGAL FUNCTION CALL IF ZERO
 ; SOUND
-SOUND           BSR         LA942           ; EVALUATE EXPRESSION (FREQUENCY)
-                STB         SNDTON          ; SAVE IT
+SOUND           JMP         SOUNDW          ; NEW: AT NORMAL SPEED (WAS BSR LA942; STB SNDTON)
+                FCB         SNDTON          ; LEFT OVER FROM STB SNDTON
                 BSR         LA93F           ; EVALUATE EXPRESSION (SOUND LENGTH)
 LA951           LDA         #4              ; CONSTANT FACTOR
                 MUL                         ;  EXPAND LENGTH EXPRESSION
