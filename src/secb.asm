@@ -197,12 +197,22 @@ SC0F6           LDX         #DOSBAS         ; POINT TO THE END OF THE COLOR BASI
 ; COPY THE DISK BASIC ROM INTO RAM
                 LDX         #SUPERVAR       ; POINT TO THE END OF THE DISK BASIC ROM
                 LDY         #DOSBAS         ; POINT TO THE START OF THE DISK BASIC ROM
-                BSR         SC1AA           ; COPY ROM INTO RAM
+                LBSR        SC1AA           ; COPY ROM INTO RAM
                 LBSR        SC322           ; PATCH DISK BASIC
                 LBSR        DSKPAT          ; NEW: CAP DSKCON'S SPEED
 SC137           CLR         SAMREG+30       ; ENABLE ROM MODE
                 LDA         #COCO+MMUEN+MC3+MC1
                 STA         INIT0           ; ENABLE 32K INTERNAL ROM
+; NEW: COPY THIS ROM'S $C000-$DFFF INTO BLOCK 6.7, THE CODE BANK (BNUM AND ON),
+; THROUGH $6000 OF TASK 0
+                LDA         #BLOCK6.7
+                STA         MMUREG+3
+                LDX         #DOSBAS
+                LDY         #$6000
+                LDW         #$2000
+                TFM         X+,Y+
+                LDA         #BLOCK7.3
+                STA         MMUREG+3
 ; COPY SUPER EXTENDED BASIC FROM ROM TO RAM
                 LDX         #H.CRSLOC       ; POINT TO THE END OF ENHANCED BASIC ROM
                 LDY         #SUPERVAR       ; POINT TO THE START OF ENHANCED BASIC ROM
@@ -423,6 +433,96 @@ INTIMAGE        FCB         $55             ; VALIDITY FLAG (INTERRUPT VECTORS V
 ENDMOVE         EQU         *               ; THE END OF THE DATA THAT'S COPIED TO RAM
 
 ; (THE AUTHORS' PICTURE AND UNUSED BYTES WERE HERE; REMOVED TO MAKE ROOM)
+
+; NEW: THE CODE BANK.  THE BOOT COPIES $C000-$DFFF OF THIS ROM INTO BLOCK 6.7,
+; SO THE CODE FROM HERE TO $E000 RUNS AT ITS OWN ADDRESS WHEN A GATE (BNK.NUM)
+; MAPS THAT BLOCK IN AT $C000 OF TASK 0.  INTERRUPTS ARE OFF AND THE DISK ROM IS
+; OUT OF SIGHT: CALL NOTHING IN $C000-$DFFF.  LEAVE BY STORING THE ADDRESS TO GO
+; ON AT IN BNK.RT AND JUMPING TO BNK.OUT, WITH THE STACK AS AT ENTRY.
+
+; A DIGIT OF A NUMBER (LBD86): A IS THE DIGIT IN ASCII.  WHILE FPA0 IS STILL 0
+; (ONLY 0s BEFORE THIS DIGIT), GATHER THE DIGITS, BEFORE AND AFTER A DECIMAL
+; POINT, AS A 32-BIT INTEGER IN FPA0 AND NORMALIZE IT ONCE, INSTEAD OF A FLOATING
+; POINT MULTIPLY AND ADD PER DIGIT.  THE OLD CODE BUILDS THE SAME INTEGER (IT
+; ONLY COUNTS THE DIGITS AFTER THE POINT IN V45), EVERY STEP OF IT EXACT WHILE
+; THE NUMBER FITS IN 32 BITS, AND LEAVES FPSBYT 0: THE RESULT IS THE SAME TO THE BIT.
+BNUM            TST         FP0EXP          ; NOT THE FIRST DIGIT THAT ISN'T 0?
+                BNE         BNUM8           ; THE OLD WAY
+                LDX         #0              ; START FROM 0 (A IS THE DIGIT)
+                STX         FPA0
+                STX         FPA0+2
+BNUM1           SUBA        #'0'
+                TFR         A,B
+                CLRA
+                PSHS        D               ; THE DIGIT
+                LDQ         FPA0
+                CMPD        #$1999          ; TEN TIMES IT PLUS 9 STILL FITS IN 32 BITS?
+                BLO         BNUM2           ; (UP TO 429496728)
+                BHI         BNUM6
+                CMPW        #$9998
+                BHI         BNUM6
+BNUM2           ADDR        W,W
+                ADCR        D,D             ; TIMES 2
+                PSHSW
+                PSHS        D
+                ADDR        W,W
+                ADCR        D,D
+                ADDR        W,W
+                ADCR        D,D             ; TIMES 8
+                ADDW        2,S
+                ADCD        ,S++            ; TIMES 10
+                LEAS        2,S
+                ADDW        ,S++
+                ADCD        #0              ; PLUS THE DIGIT
+                STQ         FPA0
+                LDB         V45             ; COUNT A DIGIT AFTER THE POINT, AS
+                SUBB        V46             ; THE OLD CODE
+                STB         V45
+BNUM3           JSR         GETNCH          ; NEXT CHARACTER
+                BCS         BNUM1           ; ANOTHER DIGIT
+                LDX         #LBD35          ; THE OLD CODE GOES ON THERE: EXPONENT OR END
+                CMPA        #'.'
+                BNE         BNUM5
+                COM         V46             ; AS LBD61: THE FIRST POINT, GO ON
+                BNE         BNUM3
+                LDX         #LBD65          ; THE SECOND ENDS THE NUMBER
+BNUM5           PSHS        X,A
+                BSR         BNUM9           ; MAKE IT FLOATING POINT
+                PULS        A,X
+                BRA         BNUM7
+BNUM6           PULS        D               ; TOO BIG: FLOATING POINT SO FAR, THEN THE OLD
+                ADDB        #'0'            ; WAY FROM THIS DIGIT ON
+                PSHS        B
+                BSR         BNUM9
+                PULS        A
+BNUM8           LDB         V45             ; THE OLD CODE AT LBD86
+                SUBB        V46
+                STB         V45
+                LDX         #LBD8C          ; THEN ON AS IT DOES
+BNUM7           STX         >BNK.RT
+                JMP         >BNK.OUT
+; THE 32-BIT INTEGER IN FPA0 TO FLOATING POINT: SHIFT IT LEFT UNTIL BIT 31 IS SET,
+; FROM AN EXPONENT OF 2^32.  EXACT, SO NO ROUNDING.  FP0SGN IS 0 ALREADY.
+BNUM9           CLR         FPSBYT
+                LDX         #$A0            ; 2^32
+                LDQ         FPA0
+                BEQ         BNUM9Z          ; 0: EXPONENT 0
+BNUM9A          TSTA                        ; A WHOLE BYTE OF ZEROS AT THE TOP?
+                BNE         BNUM9C
+                TFR         B,A             ; SHIFT 8
+                TFR         E,B
+                TFR         F,E
+                CLRF
+                LEAX        -8,X
+                BRA         BNUM9A
+BNUM9B          ADDR        W,W             ; SHIFT 1
+                ADCR        D,D
+                LEAX        -1,X            ; (LEAX SETS ONLY Z)
+BNUM9C          BPL         BNUM9B          ; UNTIL BIT 31 IS SET
+                STQ         FPA0
+                TFR         X,D
+BNUM9Z          STB         FP0EXP
+                RTS
 
 ; THE RESIDENT CODE MUST START AT $E000: PAD THE BOOT-ONLY PART UP TO IT
                 IFGT        *-$E000
@@ -4004,6 +4104,7 @@ H.ERRBRK        EQU         $FE17           ; STILL UNKNOWN, HAS TO DO WITH ERR,
 H.PCOUNT        EQU         $FE18           ; PRINT COUNT, CHARACTERS TO BE HPRINTED
 H.PBUF          EQU         $FE19           ; PRINT BUFFER, HPRINT CHARS. STORED HERE
 ; NEW: SPEED MANAGER VARIABLES (THE HPRINT BUFFER ENDS BY $FE68)
+BNK.RT          EQU         $FE69           ; 2 BYTES: WHERE BNK.OUT GOES ON AT
 SPD.CUR         EQU         $FEE0           ; SPEED ASKED FOR: 0 NORMAL, 1 FAST, 2 TURBO
 SPD.MAX         EQU         $FEE1           ; FASTEST SPEED THIS MACHINE HAS
 SPD.SLO         EQU         $FEE2           ; NESTED SLOW-DOWNS IN PROGRESS

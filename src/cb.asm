@@ -2832,13 +2832,14 @@ LB385           STB         VARNAM+1        ; SAVE 2ND CHARACTER IN VARNAM+1
                 LBEQ        LEVARYV         ; BRANCH IF IT IS
                 JMP         VCLOOK          ; NEW: CACHED LOOKUP (WAS CLR ARYDIS; LDX VARTAB;
                 FCB         VARTAB          ; LDD VARNAM - THE SEARCH BELOW IS UNUSED)
-                LDD         VARNAM          ; GET VARIABLE IN QUESTION
-LB395           CMPX        ARYTAB          ; COMPARE X TO THE END OF VARIABLES
-                BEQ         LB3AB           ; BRANCH IF END OF VARIABLES
-                CMPD        ,X++            ; COMPARE VARIABLE IN QUESTION TO CURRENT
-                BEQ         LB3DC           ; VARIABLE AND BRANCH IF MATCH
-                LEAX        5,X             ; MOVE POINTER TO NEXT VARIABLE AND
-                BRA         LB395           ; KEEP LOOKING
+; NEW: LEAVE THE CODE BANK (BLOCK 6.7 AT $C000, SEE BNK.IN): PUT THE DISK ROM'S
+; BLOCK BACK, RESTORE CC (INTERRUPTS) AND B AS THE GATE IN SAVED THEM, AND GO ON
+; AT (BNK.RT).  IT IS HERE BECAUSE IT MUST BE OUTSIDE $C000-$DFFF.
+BNK.OUT         LDB         #BLOCK7.6
+                STB         >MMUREG+6       ; TASK 0, $C000
+                PULS        CC,B
+                JMP         [BNK.RT]
+                FILL        $FF,$B3A2-*
 ; SET CARRY IF NOT UPPER CASE ALPHA
 LB3A2           CMPA        #'A'            ; CARRY SET IF < A
                 BCS         LB3AA
@@ -3930,6 +3931,14 @@ FADDS           LDQ         FPA0            ; FPA0 + FPA1: U AND T EITHER WAY RO
                 STQ         FPA0            ; T'S SUB BYTE IS THE SUM'S
                 LDB         RESSGN          ; AS THE OLD CODE LEAVES IT (C KEPT)
                 JMP         LBA5C           ; ROUND, OR SHIFT BACK IF THE ADD OVERFLOWED
+; NEW: GATE INTO THE CODE BANK FOR A DIGIT OF A NUMBER (FROM LBD86).  SAVE CC AND
+; B, MASK INTERRUPTS (DISK BASIC'S IRQ HANDLER IS IN THE $C000 BLOCK THIS SWAPS
+; OUT), MAP BLOCK 6.7 IN AT $C000.  THE BANK LEAVES BY BNK.OUT.
+BNK.NUM         PSHS        CC,B
+                ORCC        #$50
+                LDB         #BLOCK6.7
+                STB         >MMUREG+6       ; TASK 0, $C000
+                JMP         >BNUM
                 FILL        $FF,$BB2E-*
 LBB2E           RTS
 ; UNPACK A FP NUMBER FROM (X) TO FPA1
@@ -4288,11 +4297,10 @@ LBD7F           LDA         COEFCT          ; GET THE SIGN FLAG
                 BPL         LBD11           ; RETURN IF POSITIVE
                 JMP         >LBEE9          ; TOGGLE MANTISSA SIGN OF FPA0, IF NEGATIVE
 ; FPA0 BY TEN AND ADD ACCA TO THE RESULT
-LBD86           LDB         V45             ; GET THE RIGHT DECIMAL COUNTER AND SUBTRACT
-                SUBB        V46             ; THE DECIMAL POINT FLAG FROM IT. IF DECIMAL POINT
-                STB         V45             ; FLAG=0, NOTHING HAPPENS. IF DECIMAL POINT FLAG IS
-; -1, THEN RIGHT DECIMAL COUNTER IS INCREMENTED BY ONE
-                PSHS        A               ; SAVE NEW DIGIT ON STACK
+LBD86           JMP         >BNK.NUM        ; NEW: INTEGER FAST PATH IN THE CODE BANK (BNUM);
+                FILL        $FF,$BD8C-*       ; IT DOES THE OLD LDB V45; SUBB V46; STB V45
+; THE OLD CODE: THE RIGHT DECIMAL COUNTER MINUS THE DECIMAL POINT FLAG (0 OR -1)
+LBD8C           PSHS        A               ; SAVE NEW DIGIT ON STACK
                 JSR         >LBB6A          ; MULTIPLY FPA0 BY 10
                 PULS        B               ; GET NEW DIGIT BACK
                 SUBB        #'0'            ; MASK OFF ASCII

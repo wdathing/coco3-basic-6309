@@ -37,6 +37,7 @@ check "text" "$(cat "$res/text-stock.txt")" "$("$dir/text.sh" "$rom")"
 check "fpadd" "6300 55519-.463105368" "$(SPEED=fast ROM=$rom "$dir/run-bas.sh" "$dir/fpadd.bas")"  # the stock ROM's result
 check "vars" "819S 21 44 508 5 0 0T 0 6 23 5 15 8 8 8 14 3 9 0 90 90 26 10 259TXTTX" "$(ROM=$rom "$dir/run-bas.sh" "$dir/vars.bas")"  # the stock ROM's result
 check "lines" "ABCSDTEFHGABCSDTEFHGHGHIJKZU 7 777LMNNU 7 204NNV" "$(ROM=$rom "$dir/run-bas.sh" "$dir/lines.bas")"  # the stock ROM's result
+check "numparse" "14365" "$(ROM=$rom "$dir/run-bas.sh" "$dir/numparse.bas")"  # the stock ROM's result
 keys="65 - - 65 255 - 98 66 - 66 94 13 64 66 - - BRK"  # the stock ROM's result
 check "keys" "$keys" "$(ROM=$rom "$dir/run-bas.sh" "$dir/keys.bas")"
 check "keys turbo" "$keys" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/keys.bas" -machine-opt gimez)"

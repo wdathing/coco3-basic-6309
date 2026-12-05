@@ -4,24 +4,17 @@ Status as of 2026-12-05.
 
 ## Decisions needed
 
-1. **Room for more code.** The resident part of Super Extended BASIC
-   (`$E000`-`$FDFF`) has 11 bytes left. Color BASIC has about 44 dead bytes,
-   in four pieces. The next speed-ups need more room than that. The first of
-   them is a fast path for numeric constants, which BASIC re-parses from
-   ASCII every time it runs a line: about 600 cycles a digit, by floating
-   point multiply and add.
+1. **Room for more code: decided, block `$37` is a code bank.** The boot
+   copies the ROM's `$C000`-`$DFFF` half into block `$37`. A gate maps it in
+   at `$C000` of task 0 with interrupts off, because Disk BASIC's IRQ handler
+   (`$D7BC`) lives in the block it swaps out. The gates are in dead Color BASIC
+   bytes: `BNK.NUM` (in) and `BNK.OUT` (out, to the address in `BNK.RT`,
+   `$FE69`). Bank code must call nothing in `$C000`-`$DFFF` and must stay
+   short, since interrupts wait while it runs. A program that writes to block
+   `$37` will crash BASIC: this is documented, not checked.
 
-   The options are:
-   - **Use RAM block `$37` as a code bank.** It is the one 8K block of a 128K
-     machine that BASIC never uses. It would hold code copied from the free
-     7.5K of the ROM's `$C000` half at boot. However, some programs use that
-     block, for example RAM disks and programs that `LPOKE` there, and they
-     would clash with the ROM.
-   - **Keep everything resident and shrink code.** Merging the
-     `G1BITPIX`/`G2BITBIX`/`G4BITPIX` pixel routines saves about 44 bytes but
-     slows every hi-res pixel. Sharing the `HR ERROR` check saves about 22.
-   - **Drop the `CLS 100` easter egg** (the authors' names). Their text is in
-     the boot code, so this frees only a little resident space.
+   First user: numeric constants (`BNUM`), 1.04x overall, GOTO 1.20x, ARITH
+   1.09x.
 
 2. **HDB-DOS and DriveWire.** HDB-DOS's DriveWire routines are timed loops for
    a 6809 at double speed. They fail in native mode and at turbo. Disk BASIC's
@@ -48,10 +41,6 @@ Status as of 2026-12-05.
 
 Profiling: `tests/profile.sh 'STATEMENTS'` (time per ROM routine).
 
-- **Numeric constants.** Replace the per-digit floating point step
-  (`LBD86`) with an integer accumulator while it is exact (up to about 4.2e8),
-  and convert at `LBD65`. Decimals, exponents and longer numbers keep the old
-  path. The design is done and needs about 95 bytes (see above).
 - **NEXT.** The add itself is fast now. The rest is unpacking and packing
   the step, the variable and the limit (`LBC14`, `LBB2F`, `LBC35`, `LBC96`):
   about 40% of an empty `FOR` loop.
