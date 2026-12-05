@@ -1,20 +1,40 @@
 #!/bin/sh
 # Run a BASIC test program headless in xroar and print its results.
 #
-# The program stores "RSLT" at $3F00, then its results as text ending in "/",
-# then jumps to $3F80 (BRA *).  A trap there writes a snapshot and quits, and
-# readsnap.py reads the results out of the snapshot's RAM.
+# The program reserves memory from $7000 with CLEAR, writes "RSLT" and its
+# results as text ending in "/" at $7000, then jumps to $7FF0 (BRA *).  A trap
+# there writes a snapshot and quits, and readsnap.py reads the results back.
 #
 # usage: tests/run-bas.sh PROG.bas [xroar options...]
-# XROAR names the emulator (default: xroar); use one with -machine-opt gimez
-# support for GIME-Z turbo tests.
+#   XROAR  emulator to run (default: xroar)
+#   SPEED  slow, fast or turbo (turbo needs -machine-opt gimez); default slow
+#   ROM    32K CoCo 3 ROM image to use instead of the stock one
+#   SNAP   keep the snapshot in this file (for hscreen.py)
+#   TIMEOUT  seconds before giving up (default 300)
 set -e
 prog=$1; shift
 dir=$(dirname "$0")
-snap=$(mktemp --suffix=.sna)
-trap 'rm -f "$snap"' EXIT
-timeout 120 "${XROAR:-xroar}" -c /dev/null -rompath "$HOME/.xroar/roms" \
-	-machine coco3h -no-ratelimit -ui null -vo null -ao null \
-	"$@" -load-text "$prog" -type 'RUN\r' \
-	-trap pc=0x3f80 -trap-snap "$snap" -trap-timeout 1 >/dev/null 2>&1 || true
+if [ -n "$SNAP" ]; then
+	snap=$SNAP; rm -f "$snap"
+else
+	snap=$(mktemp --suffix=.sna)
+	trap 'rm -f "$snap"' EXIT
+fi
+case ${SPEED:-slow} in
+	slow)  pre='' ;;
+	fast)  pre='POKE65497,0:' ;;
+	turbo) pre='POKE65497,0:POKE65497,90:' ;;
+	*) echo "bad SPEED" >&2; exit 2 ;;
+esac
+set -- -c /dev/null -rompath "$HOME/.xroar/roms" -machine coco3h -machine-opt benchclock "$@"
+[ -n "$ROM" ] && set -- "$@" -extbas "$ROM"
+# Mark RAM with "BASE" at $7000, so readsnap.py can find RAM in the snapshot.
+base='CLEAR200,\&H6FFF:POKE\&H7000,66:POKE\&H7001,65:POKE\&H7002,83:POKE\&H7003,69:'
+# Traps: the program's end at $7FF0, or BASIC's OK prompt ($AC76) after the
+# one at boot, which means it stopped on an error.
+timeout ${TIMEOUT:-300} "${XROAR:-xroar}" "$@" -no-ratelimit -ui null -vo null -ao null \
+	-load-text "$prog" -type "${base}${pre}RUN\r" \
+	-trap pc=0x7ff0 -trap-snap "$snap" -trap-timeout 1 \
+	-trap pc=0xac76 -trap-range 2- -trap-snap "$snap" -trap-timeout 1 \
+	>/dev/null 2>&1 || true
 python3 -I "$dir/readsnap.py" "$snap"
