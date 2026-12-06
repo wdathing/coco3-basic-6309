@@ -4298,7 +4298,11 @@ LBD7F           LDA         COEFCT          ; GET THE SIGN FLAG
                 JMP         >LBEE9          ; TOGGLE MANTISSA SIGN OF FPA0, IF NEGATIVE
 ; FPA0 BY TEN AND ADD ACCA TO THE RESULT
 LBD86           JMP         >BNK.NUM        ; NEW: INTEGER FAST PATH IN THE CODE BANK (BNUM);
-                FILL        $FF,$BD8C-*       ; IT DOES THE OLD LDB V45; SUBB V46; STB V45
+;                                             (IT DOES THE OLD LDB V45; SUBB V46; STB V45)
+; NEW: THIS ROM'S SIGNATURE, FOR PROGRAMS: PEEK(&HBD89) IS ASC("E"), THEN THE
+; VERSION, MAJOR AND MINOR (THE STOCK ROM HAS $46,$D7,$45 HERE)
+ROMSIG          FCC         "E"
+                FCB         1,0
 ; THE OLD CODE: THE RIGHT DECIMAL COUNTER MINUS THE DECIMAL POINT FLAG (0 OR -1)
 LBD8C           PSHS        A               ; SAVE NEW DIGIT ON STACK
                 JSR         >LBB6A          ; MULTIPLY FPA0 BY 10

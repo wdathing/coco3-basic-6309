@@ -932,27 +932,31 @@ ALINK12         LDX         #L80E6+1        ; POINT TO EXTENDED BASIC'S COPYRIGH
                 JSR         >STRINOUT       ; COPY A STRING FROM (X) TO CONSOLE OUT
                 JMP         L80B8           ; EXTENDED BASIC'S WARM START REENTRY
 ; PRINT THE DISK BASIC 2.0 COPYRIGHT MESSAGE PATCH ENTERED FROM $C0C6
+; NEW: THE TWO DISK MESSAGES SHARE THEIR LAST LINES (DSKMSG), WHICH NOW END WITH
+; THIS ROM'S OWN LINE
 SHOWDM20        LDX         #DISK20MS-1     ; POINT TO DISK BASIC 2.0 MESSAGE
+                JSR         >STRINOUT
+                LDX         #DSKMSG-1
                 JMP         DC0DC-19        ; COPY MESSAGE TO SCREEN AND WARM START DISK BASIC 2.0
 ; PRINT THE DISK BASIC 2.1 COPYRIGHT MESSAGE PATCH ENTERED FROM $C0C6
 SHOWDM21        LDX         #DISK21MS-1     ; POINT TO DISK BASIC 2.1 MESSAGE
+                JSR         >STRINOUT
+                LDX         #DSKMSG-1
                 JMP         DC0DC           ; COPY MESSAGE TO SCREEN AND WARM START DISK BASIC 2.1
 DISK20MS        FCC         "DISK EXTENDED COLOR BASIC 2.0"
                 FCB         $0D
                 FCC         "COPR. 1981, 1986 BY TANDY"
-                FCB         $0D
-                FCC         "UNDER LICENSE FROM MICROSOFT"
-                FCB         $0D
-MWAREMS         FCC         "AND MICROWARE SYSTEMS CORP."
-SE313           FCB         $0D,$0D,$00
+                FCB         $0D,$00
 DISK21MS        FCC         "DISK EXTENDED COLOR BASIC 2.1"
                 FCB         $0D
                 FCC         "COPR. 1982, 1986 BY TANDY"
+                FCB         $0D,$00
+DSKMSG          FCC         "UNDER LICENSE FROM MICROSOFT"
                 FCB         $0D
-                FCC         "UNDER LICENSE FROM MICROSOFT"
+MWAREMS         FCC         "AND MICROWARE SYSTEMS CORP."
                 FCB         $0D
-                FCC         "AND MICROWARE SYSTEMS CORP."
-                FCB         $0D,$0D,$00
+                FCC         "ENHANCED FOR THE 6309, V1.0"
+SE313           FCB         $0D,$0D,$00
 ; GRAPHICS INITIALIZATION PATCH ENTERED FROM $9703
 ALINK14         CLRA                        ;
                 CLRB                        ;
