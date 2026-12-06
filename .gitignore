@@ -5,3 +5,4 @@ a09
 a.out
 src/*.rom
 src/*.lst
+bench/detect.lst
