@@ -99,6 +99,10 @@ The overall figure is the geometric mean.
   BASIC, HDB-DOS and FujiDOS. HDB-DOS's DriveWire routines are timed loops, and
   Disk BASIC's floppy code fails at turbo even on the stock ROM. FujiDOS's own
   FujiNet commands are not slowed down yet.
+- Machine code started with `EXEC` (so `LOADM` and `RUNM` programs too) or
+  `USR` runs at double speed at most, in 6309 emulation mode, as it would on
+  the stock ROM. Its I/O may be timed with instructions: FujiNet's CONFIG,
+  talking to the FujiNet cartridge at turbo, left the FujiNet hung (1.1).
 - Some new code runs in 6309 native mode. The floating point routines and the
   variable and line lookups use the W register without saving it, so
   machine code that keeps something in W must save it before calling them.

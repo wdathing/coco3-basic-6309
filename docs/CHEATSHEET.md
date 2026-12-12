@@ -1,11 +1,11 @@
 # Enhanced 6309 BASIC for the CoCo 3: cheat sheet
 
-Version 1.1. Everything in stock CoCo 3 BASIC works as before. This sheet
+Version 1.2. Everything in stock CoCo 3 BASIC works as before. This sheet
 covers only what is new or different.
 
 ## Is it running?
 
-At power-on the banner ends with `ENHANCED FOR THE 6309 V1.1`.
+At power-on the banner ends with `ENHANCED FOR THE 6309 V1.2`.
 
 From a program:
 
@@ -53,7 +53,7 @@ Each of these goes back to your `SPEED` when it finishes:
 | `SOUND`, `PLAY` | normal speed, so the pitch and tempo are right |
 | disk I/O, `DSKINI`, `BACKUP` (Disk BASIC, HDB-DOS, FujiDOS) | at most double speed, emulation mode |
 | `DOS` (booting OS-9) | your speed, emulation mode |
-| machine code: `EXEC`, `USR` | your speed, emulation mode |
+| machine code: `EXEC`, `LOADM` and `RUNM` programs, `USR` | at most double speed, emulation mode |
 
 ### Status PEEKs
 
@@ -102,8 +102,10 @@ below.
 
 ## Good to know
 
-- **Timing-sensitive games and programs** run at your `SPEED`, so they may run
-  too fast. Type `SPEED 0,0` first.
+- **Machine-code programs** run at double speed at most, as on the stock ROM,
+  so their I/O timing holds (FujiNet's CONFIG hangs the FujiNet at turbo). A
+  program written for normal speed may still run too fast: type `SPEED 0,0`
+  first.
 - **`TIMER` stops during `HCLS` and `HPAINT`.** They run with interrupts off.
   The stock ROM does this too.
 - **RAM block `$37` is used by this ROM** (physical `&H6E000`-`&H6FFFF`).
