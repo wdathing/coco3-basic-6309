@@ -1,0 +1,124 @@
+# Enhanced 6309 BASIC for the CoCo 3: cheat sheet
+
+Version 1.1. Everything in stock CoCo 3 BASIC works as before. This sheet
+covers only what is new or different.
+
+## Is it running?
+
+At power-on the banner ends with `ENHANCED FOR THE 6309, V1.1`.
+
+From a program:
+
+```
+10 IF PEEK(&HBD89)=69 THEN PRINT "ENHANCED V";PEEK(&HBD8A);".";PEEK(&HBD8B)
+```
+
+`PEEK(&HBD89)` is 69 (`E`) on this ROM and 70 on the stock ROM.
+
+## Speed
+
+At power-on BASIC runs at the fastest speed the machine has, in 6309 native
+mode:
+
+| GIME | Power-on speed |
+|---|---|
+| GIME-Z | turbo, about 2.86 MHz |
+| any other | double, 1.79 MHz |
+
+### `SPEED s[,n]`
+
+| | | |
+|---|---|---|
+| `s` | `0` | normal, 0.89 MHz |
+| | `1` | double, 1.79 MHz |
+| | `2` | turbo (GIME-Z); on another GIME, double |
+| `n` | `1` | 6309 native mode (faster) |
+| | `0` | 6809 emulation mode |
+
+Leave out `n` to keep the mode. `s` over 2 or `n` over 1 gives `?FC ERROR`.
+
+```
+SPEED 0,0     ' run like a stock CoCo 3
+SPEED 2,1     ' as fast as it goes
+```
+
+### What slows down by itself
+
+Each of these goes back to your `SPEED` when it finishes:
+
+| While | Runs at |
+|---|---|
+| the cassette motor is on (`CLOAD`, `CSAVE`, `MOTOR ON`, ...) | normal speed |
+| printing or sending on the serial port (`LLIST`, `PRINT #-2`) | normal speed |
+| `SOUND`, `PLAY` | normal speed, so the pitch and tempo are right |
+| disk I/O, `DSKINI`, `BACKUP` (Disk BASIC, HDB-DOS, FujiDOS) | at most double speed, emulation mode |
+| `DOS` (booting OS-9) | your speed, emulation mode |
+| machine code: `EXEC`, `USR` | your speed, emulation mode |
+
+### Status PEEKs
+
+| `PEEK` | Value |
+|---|---|
+| `&HFEE0` | speed asked for: 0, 1, 2 |
+| `&HFEE1` | fastest speed this machine has |
+| `&HFEE4` | speed in use now |
+| `&HFEE5` | native mode asked for: 0, 1 |
+| `&HFEE6` | native mode in use now: 0, 1 |
+
+## How much faster
+
+Measured in an emulator. Overall, BASIC is about 2x faster than the stock ROM
+at the same clock speed. On a GIME-Z at turbo it is about 6.7x faster than a
+stock CoCo 3:
+
+| Kind of program | At turbo, vs a stock CoCo 3 |
+|---|---|
+| loops, `GOTO`, `GOSUB`, variables | 6x - 10x |
+| arithmetic, strings, arrays | 5x |
+| math functions (`SIN`, `SQR`, ...) | 8x |
+| `PRINT`, Extended BASIC graphics | 4x - 5x |
+| `HLINE`, `HPUT`, `HGET`, `HDRAW` | 6x - 11x |
+| `HCLS` | 17x |
+| filled boxes (`HLINE ...,BF`) | 46x |
+
+Results are bit for bit the same as the stock ROM's, apart from the bug fixes
+below.
+
+## New error messages
+
+| Error | When |
+|---|---|
+| `?/0 ERROR` | division by zero in 6309 machine code |
+| `?FC ERROR` | an illegal instruction in 6309 machine code |
+
+## Bugs fixed
+
+| Command | Stock ROM | This ROM |
+|---|---|---|
+| `PALETTE RGB`, `PALETTE CMP` | leave palette register 15 unchanged | set all 16 |
+| `HPUT ...,NOT` | inverts the screen, ignoring the buffer | puts the inverted buffer |
+| `HDRAW "BM-320,+0"` (relative moves of -256 or more) | moves the wrong way | moves correctly |
+| `ERLIN` in a line above 32767 | negative | the line number; 65535 in direct mode (was -1) |
+
+## Good to know
+
+- **Timing-sensitive games and programs** run at your `SPEED`, so they may run
+  too fast. Type `SPEED 0,0` first.
+- **`TIMER` stops during `HCLS` and `HPAINT`.** They run with interrupts off.
+  The stock ROM does this too.
+- **RAM block `$37` is used by this ROM** (physical `&H6E000`-`&H6FFFF`).
+  A program or RAM disk that writes there crashes BASIC the next time it reads
+  a number. Power off and on to recover.
+- **The constant RAM page.** This ROM uses `&HFE70`-`&HFED1` and
+  `&HFEE0`-`&HFEEB`, which the stock ROM left free.
+- **For machine code programmers:** routines called by address are at their
+  stock addresses. The floating point routines and the variable and line
+  lookups change the 6309's W register (E and F), so save it before calling
+  them.
+
+## Test and benchmark disks
+
+| Disk | Run | What it does |
+|---|---|---|
+| `BENCH.DSK` | `RUN"BENCH"` | identifies the ROM, CPU, speed, DOS and disk hardware, times 21 tests, and adds the results to `RESULTS.TXT` |
+| `HWTEST.DSK` | `RUN"TEST"` | checks this ROM's results against the stock ROM's: PASS or FAIL for each test, and a summary in `TESTLOG.TXT` |

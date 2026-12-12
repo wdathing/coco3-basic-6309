@@ -17,6 +17,8 @@ This needs [lwasm](http://lwtools.projects.l-w.ca). It writes
 
 ## What is different
 
+For a one-page summary for users, see [docs/CHEATSHEET.md](docs/CHEATSHEET.md).
+
 **Speed.** At power-on the ROM switches to the fastest speed the machine has:
 turbo on a GIME-Z, otherwise double speed. It runs the 6309 in native mode.
 
@@ -53,30 +55,30 @@ ROM's. The tests check this.
 
 | Test | Same clock as stock | At double speed, vs stock at normal | At turbo, vs stock at normal |
 |---|---|---|---|
-| GOTO | 2.01x | 4.0x | 6.5x |
-| FOR | 1.98x | 4.0x | 6.3x |
-| ARITH | 1.34x | 2.7x | 4.3x |
+| GOTO | 2.43x | 4.9x | 7.8x |
+| FOR | 1.99x | 4.0x | 6.3x |
+| ARITH | 1.46x | 2.9x | 4.7x |
 | GOSUB | 2.99x | 6.0x | 9.6x |
-| STRING | 1.61x | 3.2x | 5.2x |
-| MATHFN | 2.55x | 5.1x | 8.2x |
-| ARRAY | 1.51x | 3.0x | 4.8x |
-| VARS | 2.36x | 4.7x | 7.6x |
-| PRINT32 | 1.47x | 3.0x | 4.7x |
+| STRING | 1.71x | 3.4x | 5.5x |
+| MATHFN | 2.61x | 5.2x | 8.4x |
+| ARRAY | 1.51x | 3.0x | 4.9x |
+| VARS | 2.41x | 4.8x | 7.8x |
+| PRINT32 | 1.48x | 3.0x | 4.8x |
 | PRINT80 | 1.65x | 3.3x | 5.3x |
-| LINE | 1.19x | 2.4x | 3.8x |
-| PCLS | 1.27x | 2.5x | 4.1x |
-| CIRCLE | 1.16x | 2.3x | 3.7x |
+| LINE | 1.26x | 2.5x | 4.1x |
+| PCLS | 1.27x | 2.6x | 4.1x |
+| CIRCLE | 1.19x | 2.4x | 3.8x |
 | PAINT | 1.19x | 2.4x | 3.8x |
-| HCLS | 5.65x | 11.3x | 18.1x |
-| HLINE | 1.85x | 3.7x | 5.9x |
-| HBOX | 14.28x | 28.7x | 45.9x |
-| HCIRCLE | 1.60x | 3.2x | 5.1x |
-| HDRAW | 2.90x | 5.8x | 9.3x |
+| HCLS | 5.19x | 10.4x | 16.6x |
+| HLINE | 1.92x | 3.9x | 6.2x |
+| HBOX | 14.33x | 28.8x | 46.1x |
+| HCIRCLE | 1.62x | 3.3x | 5.2x |
+| HDRAW | 3.07x | 6.2x | 9.9x |
 | HPAINT | 1.18x | 2.4x | 3.8x |
-| HPUT | 2.69x | 5.4x | 8.7x |
-| HGET | 2.96x | 5.9x | 9.5x |
-| HPRINT | 1.23x | 2.5x | 4.0x |
-| **Overall** | **2.01x** | **4.0x** | **6.5x** |
+| HPUT | 2.98x | 6.0x | 9.6x |
+| HGET | 3.31x | 6.6x | 10.7x |
+| HPRINT | 1.27x | 2.6x | 4.1x |
+| **Overall** | **2.08x** | **4.2x** | **6.7x** |
 
 The figures are from `tests/bench.bas` (`tests/bench.sh`, `tests/compare.py`).
 The overall figure is the geometric mean.
@@ -93,9 +95,10 @@ The overall figure is the geometric mean.
   `tests/layout.sh` checks every label, and the addresses CMOC calls.
   (Version 1.0 moved Super Extended BASIC's routines, and FujiNet's CONFIG
   stopped with `?FC ERROR IN 110`. Fixed in 1.1.)
-- HDB-DOS's DriveWire transfers are timed loops and fail in native mode and at
-  turbo. `SPEED 1,0` (double speed, emulation mode) should suit it, but that is
-  untested.
+- Disk I/O runs at double speed at most, in 6309 emulation mode, under Disk
+  BASIC, HDB-DOS and FujiDOS. HDB-DOS's DriveWire routines are timed loops, and
+  Disk BASIC's floppy code fails at turbo even on the stock ROM. FujiDOS's own
+  FujiNet commands are not slowed down yet.
 - Some new code runs in 6309 native mode. The floating point routines and the
   variable and line lookups use the W register without saving it, so
   machine code that keeps something in W must save it before calling them.
