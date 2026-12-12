@@ -944,7 +944,7 @@ DSKMSG          FCC         "UNDER LICENSE FROM MICROSOFT"
                 FCB         $0D
 MWAREMS         FCC         "AND MICROWARE SYSTEMS CORP."
                 FCB         $0D
-                FCC         "ENHANCED FOR THE 6309, V1.1"
+                FCC         "ENHANCED FOR THE 6309 V1.1"
 SE313           FCB         $0D,$0D,$00
 ; LINE PRINTER (BIT BANGER) OUTPUT (REPLACES LA2BF'S PSHS AND ORCC)
 PRNTW           LBSR        SLOWDN

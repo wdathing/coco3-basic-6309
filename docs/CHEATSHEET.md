@@ -5,7 +5,7 @@ covers only what is new or different.
 
 ## Is it running?
 
-At power-on the banner ends with `ENHANCED FOR THE 6309, V1.1`.
+At power-on the banner ends with `ENHANCED FOR THE 6309 V1.1`.
 
 From a program:
 
