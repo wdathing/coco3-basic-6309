@@ -821,19 +821,11 @@ SE18B           SUBA        #$29            ; SUBTRACT OUT THE FIRST ENHANCED FU
                 BRA         ALINK3
 ; BASIC 2.0 COMMAND PROCESSING ROUTINE ENTRY POINT PATCH ENTERED FROM $8150
 ALINK4          CMPA        #$E2            ; TOKEN NUMBER OF FIRST ENHANCED BASIC COMMAND
-                BCS         SE199           ; BRANCH IF LESS THAN ENHANCED TOKEN
+                BCS         SE19A           ; BRANCH IF LESS THAN ENHANCED TOKEN
                 CMPA        #$F9            ; COMPARE TO THE HIGHEST ENHANCED BASIC TOKEN (NEW: SPEED)
                 BLS         SE19E           ; BRANCH IF ENHANCED BASIC TOKEN
-                BRA         SE19A
-SE199           CMPA        #$DC            ; NEW: DISK BASIC'S DSKINI OR BACKUP?
-                BLO         SE19A
-                CMPA        #$DD
-                LBLS        DSKCMD          ; RUN THEM NO FASTER THAN FAST
-                CMPA        #$E1            ; NEW: DISK BASIC'S DOS (BOOT OS-9)?
-                BNE         SE19A
-                LBSR        EMUON           ; FOREIGN CODE: EMULATION MODE
-                CMPA        #$E1            ; RESTORE THE FLAGS
-SE19A           JMP         [COMVEC+23]     ; GO TO DISK BASIC'S COMMAND HANDLER
+SE19A           JMP         >SE199          ; NEW: GO TO DISK BASIC'S COMMAND HANDLER, VIA SE199
+                NOP                         ; (KEEPS SE19E AT ITS STOCK ADDRESS)
 SE19E           SUBA        #$E2            ; SUBTRACT OUT THE NON-ENHANCED BASIC TOKENS
                 LDX         #COMDIS20       ; POINT X TO ENHANCED BASIC'S COMMAND DISPATCH TABLE
                 JMP         LADD4           ; RE-ENTER THE MAIN STREAM CODE
@@ -880,33 +872,27 @@ COMDIC20        FCS         "WIDTH"         ; E2
                 FCS         "ATTR"          ; F8
                 FCS         "SPEED"         ; F9 (NEW)
 
-; BASIC 2.0 COMMAND DISPATCH TABLE
-
-; TOKEN #
-COMDIS20        FDB         WIDTH           ; WIDTH E2
-                FDB         PALETTE         ; PALETTE E3
-                FDB         HSCREEN         ; HSCREEN E4
-                FDB         LPOKE           ; LPOKE E5
-                FDB         HCLS            ; HCLS E6
-                FDB         HCOLOR          ; HCOLOR E7
-                FDB         HPAINT          ; HPAINT E8
-                FDB         HCIRCLE         ; HCIRCLE E9
-                FDB         HLINE           ; HLINE EA
-                FDB         HGET            ; HGET EB
-                FDB         HPUT            ; HPUT EC
-                FDB         HBUFF           ; HBUFF ED
-                FDB         HPRINT          ; HPRINT EE
-                FDB         ERR             ; ERR EF
-                FDB         BRK             ; BRK F0
-                FDB         LOCATE          ; LOCATE F1
-                FDB         HSTAT           ; HSTAT F2
-                FDB         HSET            ; HSET F3
-                FDB         HRESET          ; HRESET F4
-                FDB         HDRAW           ; HDRAW F5
-                FDB         CMP             ; CMP F6
-                FDB         RGB             ; RGB F7
-                FDB         ATTR            ; ATTR F8
-                FDB         SPEED           ; SPEED F9 (NEW)
+; NEW: THE COMMAND DISPATCH TABLE IS AT THE END OF THE ROM, SO SPEED'S
+; ENTRY IN THE DICTIONARY ABOVE KEEPS EVERYTHING AFTER IT AT ITS STOCK ADDRESS.
+; DISK BASIC'S COMMAND TOKENS, MOVED HERE FROM ALINK4
+SE199           CMPA        #$DC            ; DISK BASIC'S DSKINI OR BACKUP?
+                BLO         SE199X
+                CMPA        #$DD
+                LBLS        DSKCMD          ; RUN THEM NO FASTER THAN FAST
+                CMPA        #$E1            ; DISK BASIC'S DOS (BOOT OS-9)?
+                BNE         SE199X
+                LBSR        EMUON           ; FOREIGN CODE: EMULATION MODE
+                CMPA        #$E1            ; RESTORE THE FLAGS
+SE199X          JMP         [COMVEC+23]     ; GO TO DISK BASIC'S COMMAND HANDLER
+; CASSETTE MOTOR ON (REPLACES LA7CA'S LDA PIA1+1)
+CASONW          PSHS        A
+                LDA         #1
+                STA         >SPD.CAS
+                PULS        A
+                LBSR        SPDSET
+                LDA         PIA1+1          ; THE INSTRUCTION REPLACED
+                JMP         LA7CA+3
+                FILL        $FF,$E264-*
 
 ; BASIC 2.0 FUNCTION DICTIONARY TABLE
 
@@ -935,14 +921,17 @@ ALINK12         LDX         #L80E6+1        ; POINT TO EXTENDED BASIC'S COPYRIGH
 ; NEW: THE TWO DISK MESSAGES SHARE THEIR LAST LINES (DSKMSG), WHICH NOW END WITH
 ; THIS ROM'S OWN LINE
 SHOWDM20        LDX         #DISK20MS-1     ; POINT TO DISK BASIC 2.0 MESSAGE
-                JSR         >STRINOUT
-                LDX         #DSKMSG-1
-                JMP         DC0DC-19        ; COPY MESSAGE TO SCREEN AND WARM START DISK BASIC 2.0
+                BRA         SHW20           ; NEW: PRINT IT, THEN THE SHARED LINES
+                NOP                         ; (KEEPS SHOWDM21 AT ITS STOCK ADDRESS)
 ; PRINT THE DISK BASIC 2.1 COPYRIGHT MESSAGE PATCH ENTERED FROM $C0C6
 SHOWDM21        LDX         #DISK21MS-1     ; POINT TO DISK BASIC 2.1 MESSAGE
-                JSR         >STRINOUT
-                LDX         #DSKMSG-1
+                BSR         SHWC            ; NEW: PRINT IT; X = THE SHARED LINES
                 JMP         DC0DC           ; COPY MESSAGE TO SCREEN AND WARM START DISK BASIC 2.1
+SHW20           BSR         SHWC
+                JMP         DC0DC-19        ; COPY MESSAGE TO SCREEN AND WARM START DISK BASIC 2.0
+SHWC            JSR         >STRINOUT
+                LDX         #DSKMSG-1
+                RTS
 DISK20MS        FCC         "DISK EXTENDED COLOR BASIC 2.0"
                 FCB         $0D
                 FCC         "COPR. 1981, 1986 BY TANDY"
@@ -955,8 +944,16 @@ DSKMSG          FCC         "UNDER LICENSE FROM MICROSOFT"
                 FCB         $0D
 MWAREMS         FCC         "AND MICROWARE SYSTEMS CORP."
                 FCB         $0D
-                FCC         "ENHANCED FOR THE 6309, V1.0"
+                FCC         "ENHANCED FOR THE 6309, V1.1"
 SE313           FCB         $0D,$0D,$00
+; LINE PRINTER (BIT BANGER) OUTPUT (REPLACES LA2BF'S PSHS AND ORCC)
+PRNTW           LBSR        SLOWDN
+                BSR         PRNTW1
+                LBRA        SPDRST
+PRNTW1          PSHS        X,B,A,CC        ; THE INSTRUCTIONS REPLACED
+                ORCC        #$50
+                JMP         LA2C3
+                FILL        $FF,$E389-*     ; (KEEPS ALINK14 AT ITS STOCK ADDRESS)
 ; GRAPHICS INITIALIZATION PATCH ENTERED FROM $9703
 ALINK14         CLRA                        ;
                 CLRB                        ;
@@ -1065,8 +1062,7 @@ SE466           JSR         LAD05           ; SEARCH FOR THE PROGRAM LINE NUMBER
                 LBCS        SE51E           ; BRANCH IF LINE NUMBER NOT FOUND
                 JMP         LAEBB           ; RESET BASIC'S INPUT POINTER AND RETURN ($AEBB)
 ; ERROR SERVICING ROUTINE PATCH ENTERED FROM $AC46
-ALINK20         LBSR        SPDCLR          ; NEW: BACK TO FULL SPEED
-                CLR         >H.ERRBRK       ; SET THE ERROR/BREAK FLAG TO ERROR (0)
+ALINK20         JSR         >ALNK20T        ; NEW: BACK TO FULL SPEED; SET THE ERROR/BREAK FLAG TO ERROR (0)
                 LDA         CURLIN          ; GET THE CURRENT LINE NUMBER
                 INCA                        ;  CHECK FOR DIRECT MODE
                 BEQ         SE47D           ; BRANCH IF DIRECT MODE
@@ -1107,20 +1103,17 @@ SE4C7           TFR         X,D             ; SAVE THE ON ERROR DESTINATION LINE
 BAS20ERR        FCC         "HR"            ; 38 HIRES GRAHICS ERROR
 SE4CE           FCC         "HP"            ; 39 HIRES TEXT ERROR
 ; LINE INTO 'NEW' FROM $AD3F
-ALINK19         PSHS        X,B,A           ; SAVE THE CONTENTS OF ACCD (NEW: AND X)
+ALINK19         PSHS        B,A             ; SAVE THE CONTENTS OF ACCD
                 CLRA                        ;
                 CLRB                        ;
                 STD         OLDPTR          ; RESET 'CONT' ADDRESS SO THAT YOU CAN'T CONTINUE
                 STD         >H.ONBRK        ; RESET THE ON BRK ADDRESS TO ZERO: NON-INITIALIZED
                 STD         >H.ONERR        ; RESET THE ON ERROR ADDRESS TO ZERO: NON-INITIALIZED
                 STD         >H.ERLINE       ; RESET THE ERLIN LINE NUMBER TO ZERO: NO ERROR
-                LDX         #LN.TAB         ; NEW: EMPTY THE LINE CACHE (ADDRESS 0 IS NEVER A LINE)
-ALNK19          STD         ,X++
-                CMPX        #LN.TAB+32
-                BNE         ALNK19
-                LDA         #$FF            ; INDICATES NO ERROR
-                STA         >H.ERROR        ; RESET ERROR NUMBER TO NO ERROR
-                PULS        A,B,X           ; RESTORE ACCD
+                JSR         >ALNK19T        ; NEW: EMPTY THE LINE CACHE; RESET ERROR NUMBER TO NO ERROR
+                NOP
+                NOP
+                PULS        A,B             ; RESTORE ACCD
                 JMP         LAD43           ; JUMP TO THE END OF THE NEW COMMAND ($AD43)
 ; ERNO
 ERNO            CLRA                        ;  CLEAR THE MS BYTE OF ACCD
@@ -1135,12 +1128,11 @@ SE4F4           CMPB        #$F1            ; CHECK FOR ERROR NUMBER $F1
 SE4F9           ASRB                        ;  DIVIDE ERROR NUMBER BY 2
 SE4FA           JMP         >GIVABF         ; CONVERT ACCD INTO A FLOATING POINT NUMBER
 ; ERLIN
-ERLIN           LDD         >H.ERLINE       ; GET THE LINE NUMBER WHERE THE ERROR OCCURRED
-                STD         FPA0+2          ; CONVERT IT TO AN UNSIGNED FLOATING POINT NUMBER
-                JMP         >L880E          ; (FIXED: WAS GIVABF, SIGNED, SO LINES OVER 32767 WERE NEGATIVE)
+ERLIN           JMP         >ERLINT         ; FIXED: AN UNSIGNED NUMBER (SEE ERLINT)
+                NOP
+                NOP
 ; BASIC'S MAIN LOOP IN THE DIRECT MODE PATCH ENTERED FROM $AC73
-ALINK21         LBSR        SPDCLR          ; NEW: BACK TO FULL SPEED
-                JSR         SETTEXT         ; SET UP HI-RES TEXT MODE IF ENABLED
+ALINK21         JSR         >ALNK21T        ; NEW: BACK TO FULL SPEED; SET UP HI-RES TEXT MODE IF ENABLED
                 JSR         LB95C           ; SET UP VARIOUS PRINT PARAMETERS
                 ORCC        #$50            ; DISABLE IRQ, FIRQ
                 LDA         #BLOCK6.4       ; GET/PUT BUFFER BLOCK
@@ -1382,34 +1374,15 @@ SE6D6           BSR         SE70E           ; EVALUATE AN EXPRESSION, SYNTAX CHE
 ; CLEAR THE HI-RES GRAPHICS SCREEN TO THE COLOR IN ACCB
 CLRHIRES        TST         HRMODE          ; CHECK THE HI-RES MODE
                 BEQ         SE6EF           ; HR' ERROR IF IN THE 32 COLUMN MODE
-                LBSR        PIXELFIL        ; FILL ACCB WITH THE SELECTED COLOR
-; NEW: FILL MEMORY FROM HRESSCRN TO $A000 WITH ACCB BY 'STACK BLASTING' WITH PSHU.
-; THE SCREEN IS IN TASK 1, WHERE THE STACK IS NOT: WITH INTERRUPTS OFF, NOTHING
-; TOUCHES THE STACK UNTIL TASK 0 IS BACK.
-                PSHS        Y,U
-                TFR         B,A             ; THE FILL BYTE IN A, B, X, Y AND W
-                TFR         D,X
-                TFR         D,Y
-                TFR         D,W
-                LDU         #BASIC          ; FILL DOWNWARD FROM THE END OF THE SCREEN
-                ORCC        #$50            ; NO INTERRUPTS
-                LDB         #$01
-                STB         INIT1           ; TASK REGISTER 1: THE HI-RES SCREEN
-                TFR         A,B
-SE6E4           PSHU        D,X,Y           ; 32 BYTES A LOOP
-                PSHUW
-                PSHU        D,X,Y
-                PSHUW
-                PSHU        D,X,Y
-                PSHUW
-                PSHU        D,X,Y
-                PSHUW
-                CMPU        #HRESSCRN       ; AT THE START OF THE SCREEN?
-                BNE         SE6E4           ; KEEP 'CLEARING' UNTIL DONE
-                CLR         INIT1           ; TASK REGISTER 0 (CLR ONLY READS IT, WHICH DOES NOTHING)
-                ANDCC       #$AF            ; INTERRUPTS BACK ON
-                LDX         #BASIC          ; AS THE OLD LOOP LEFT IT
-                PULS        Y,U,PC
+                BSR         PIXELFIL        ; FILL ACCB WITH THE SELECTED COLOR
+                JMP         >HCLST          ; NEW: CLEAR THE SCREEN THE FAST WAY (SEE HCLST)
+; CASSETTE MOTOR OFF (REPLACES LA7E9'S ANDCC #$AF AND LDA PIA1+1)
+CASOFW          CLR         >SPD.CAS
+                LBSR        SPDSET
+                ANDCC       #$AF            ; THE INSTRUCTIONS REPLACED
+                LDA         PIA1+1
+                JMP         LA7E9+5
+                FILL        $FF,$E6EF-*     ; (KEEPS SE6EF AT ITS STOCK ADDRESS)
 SE6EF           LDB         #38*2           ; 'HR' ERROR
                 JMP         LAC46           ; JUMP TO THE ERROR HANDLER
 ; HCOLOR
@@ -1485,21 +1458,12 @@ SE782           JSR         LB267           ; SYNTAX CHECK FOR ')'
 ; IN TASK 1 WITHOUT MOVING THE STACK: NOTHING USES THE STACK WHILE TASK 1 IS IN.
 ; NEW BYTE = OLD ^ ((OLD ^ ALLCOL) & MASK); CHGFLG IS NONZERO IF IT CHANGED.
 ; RETURNS WITH INTERRUPTS ON, AS SELTASK0 DID; CHANGES ACCD ONLY.
-SE788           ORCC        #$50            ; NO INTERRUPTS
-                LDB         #$01
-                STB         INIT1           ; TASK REGISTER 1: THE HI-RES SCREEN
-                LDB         ALLCOL
-                EORB        ,X              ; THE BITS THAT DIFFER FROM THE COLOR
-                ANDR        A,B             ; ONLY IN THIS PIXEL
-                TFR         B,A
-                EORA        ,X              ; CHANGE THEM
-                STA         ,X
-                ORB         CHGFLG          ; NOTE ANY CHANGE
-                STB         CHGFLG
-                CLRB
-                STB         INIT1           ; TASK REGISTER 0
-                ANDCC       #$AF            ; INTERRUPTS BACK ON
+SE788           JMP         >SE788T         ; NEW: TURN ON A PIXEL, IN ONE PIECE (SEE SE788T)
+; ERROR SERVICING (ALINK20): BACK TO FULL SPEED, AND THE STOCK CODE REPLACED
+ALNK20T         LBSR        SPDCLR
+                CLR         >H.ERRBRK       ; SET THE ERROR/BREAK FLAG TO ERROR (0)
                 RTS
+                FILL        $FF,$E792-*     ; (KEEPS SE792 AT ITS STOCK ADDRESS)
 ; HSET/HRESET A PIXEL; ENTER W/X POINTING TO THE BYTE CONTAINING THE PIXEL AND
 ; ACCA POINTING TO THE MASK FOR THE PROPER PIXEL
 SE792           LDB         ,X              ; GET THE BYTE WHICH CONTAINS THE PIXEL
@@ -1669,12 +1633,12 @@ SE8B4           CLRB                        ;  PRESET FLAG
                 JSR         LB26F           ; GO DO A SYNTAX CHECK FOR A 'B'
                 BNE         SE8EB           ; FOUND A 'B' AND SOMETHING FOLLOWS
                 BSR         SE906           ; DRAW A HORIZONTAL LINE
-                LBSR        SE931           ; DRAW A VERTICAL LINE
+                BSR         SE931           ; DRAW A VERTICAL LINE
                 LDX         HORBEG          ; GET HORIZONTAL START COORD
                 PSHS        X               ; SAVE IT ON THE STACK
                 LDX         HOREND          ; GET HORIZONTAL END COORDINATE
                 STX         HORBEG          ; PUT IN HORIZONTAL START COORDINATE
-                LBSR        SE931           ; DRAW A VERTICAL LINE
+                BSR         SE931           ; DRAW A VERTICAL LINE
                 PULS        X               ; GET THE PREVIOUS HORIZONTAL START COORDINATE
                 STX         HORBEG          ; RESTORE IT
                 LDX         VEREND          ; GET VERTICAL END COORDINATE
@@ -1706,51 +1670,15 @@ SE913           TFR         D,Y             ; SAVE DIFFERENCE IN Y
                 JSR         HCALPOS         ; GET ABSOLUTE SCREEN ADDRESS IN X AND PIXEL MASK IN ACCA
                 PULS        U               ; GET START COORDS
                 STU         HORBEG          ; RESTORE THEM
-                LBSR        SEA16           ; POINT U TO ROUTINE TO MOVE PIXEL POINTERS TO RIGHT
-; NEW: PIXEL BY PIXEL TO A BYTE BOUNDARY, THEN WHOLE BYTES, THEN PIXEL BY PIXEL
-                PSHS        A,X
-                LDX         #HLTAB-2        ; THE LEFTMOST PIXEL MASK AND PIXELS PER BYTE
-                LDB         HRMODE
-                ASLB
-                ABX
-                CLRE
-                LDF         1,X             ; W = PIXELS PER BYTE
-                LDB         ,X              ; B = MASK OF THE LEFTMOST PIXEL IN A BYTE
-                PULS        A,X
-SE921           CMPR        A,B             ; AT THE START OF A BYTE?
-                BEQ         SE92A           ; YES: TRY WHOLE BYTES
-SE923           PSHS        B
-                STA         VD7             ; SAVEL PIXEL MASK
+                JMP         >SE921T         ; NEW: THE PIXELS, WHOLE BYTES AT A TIME WHERE IT CAN (SEE SE921T)
+; THE STOCK PIXEL-BY-PIXEL LOOP, FOR VERTICAL LINES
+SE921           STA         VD7             ; SAVEL PIXEL MASK
                 JSR         >SE788          ; TURN ON PIXEL
                 LDA         VD7             ; GET OLD PIXEL MASK
                 JSR         ,U              ; MOVE TO NEXT ONE TO RIGHT
-                PULS        B
                 LEAY        -01,Y           ; DEC COUNTER
                 BNE         SE921           ; LOOP IF NOT DONE
                 RTS
-SE92A           CMPR        W,Y             ; A WHOLE BYTE LEFT?
-                BLO         SE923           ; NO
-                ORCC        #$50            ; NO INTERRUPTS; NO STACK IN TASK 1
-                LDA         #$01
-                STA         INIT1           ; TASK REGISTER 1: THE HI-RES SCREEN
-SE92B           LDA         ,X              ; NOTE ANY CHANGE
-                EORA        ALLCOL
-                ORA         CHGFLG
-                STA         CHGFLG
-                LDA         ALLCOL
-                STA         ,X+             ; A WHOLE BYTE OF PIXELS
-                SUBR        W,Y
-                BEQ         SE92C           ; DONE
-                CMPR        W,Y
-                BHS         SE92B           ; ANOTHER WHOLE BYTE
-SE92C           CLR         INIT1           ; TASK REGISTER 0
-                ANDCC       #$AF
-                TFR         B,A             ; THE LEFTMOST PIXEL'S MASK
-                CMPY        #0
-                BNE         SE923           ; THE PIXELS LEFT OVER
-                RTS
-; LEFTMOST PIXEL MASK AND PIXELS PER BYTE FOR HSCREEN 1-4
-HLTAB           FCB         $C0,4,$F0,2,$80,8,$C0,4
 SE92F           PULS        A,B             ; CLEAN UP STACK
 ; DRAW A VERTICAL LINE FROM VEREND TO VERBEG AT HORIZONTAL COORD HORBEG
 SE931           LDD         VERBEG          ; GET END VERTICAL COORDS
@@ -1769,7 +1697,7 @@ SE93E           TFR         D,Y             ; LENGTH OF LINE TO Y
 ; DRAW A LINE FROM (HORBEG, VERBEG) TO (HOREND, VEREND)
 SE94E           LDY         #SE9B8          ; POINT Y TO INCREMENT VERBEG (VERTICAL START COORD)
                 JSR         >SE9CD          ; CALCULATE VERTICAL DIFFERENCE (VEREND-VERBEG)
-                LBEQ        SE906           ; DRAW A HORIZONTAL LINE IF DELTA V=0
+                BEQ         SE906           ; DRAW A HORIZONTAL LINE IF DELTA V=0
                 BCC         SE95D           ; BRANCH IF VERTICAL END COORD > VERTICAL START COORD
                 LDY         #SE9C6          ; POINT Y TO DECR VERTICAL COORD
 SE95D           PSHS        B,A             ; SAVE DELTA V
@@ -2486,32 +2414,8 @@ SEE96           LSR         HOREND
                 STD         HOREND          ; SAVE THE HORIZONTAL DIFFERENCE
                 JSR         HCALPOS         ; POINT X TO THE FIRST BYTE TO MOVE
                 LDY         VD5             ; POINT Y TO THE ACTION ADDRESS
-SEEA7           LDB         HOREND+1        ; GET THE LS BYTE OF HORIZONTAL DIFFERENCE
-                PSHS        X               ; SAVE THE MOVEMENT POINTER
-; NEW: A WHOLE ROW AT ONCE IF IT FITS IN THE BUFFER; OTHERWISE BYTE BY BYTE AS
-; BEFORE, SO THE 'FC' ERROR COMES AT THE SAME BYTE
-                CLRA
-                ADDD        VCF             ; WHERE THE BUFFER POINTER WOULD END
-                CMPD        VD1
-                BHI         SEEAB           ; PAST THE END OF THE BUFFER: THE OLD WAY
-                LDU         VCF
-                STD         VCF             ; THE BUFFER POINTER AFTER THIS ROW
-                LEAU        1,U             ; THE FIRST BUFFER BYTE FOR THIS ROW
-                CLRE
-                LDF         HOREND+1        ; W = BYTES IN THE ROW
-                CMPY        #SEEC0          ; HGET?
-                BNE         SEEA8
-                TFM         X+,U+           ; SCREEN TO BUFFER
-                BRA         SEEAE
-SEEA8           CMPY        #SEEEF          ; HPUT PSET?
-                BNE         SEEA9
-                TFM         U+,X+           ; BUFFER TO SCREEN
-                BRA         SEEAE
-SEEA9           JSR         2,Y             ; THE ACTION, PAST ITS BSR SEEC7: BUFFER BYTE AT (U)
-                LEAU        1,U
-                DECF
-                BNE         SEEA9
-                BRA         SEEAE
+SEEA7           JMP         >SEEA7T         ; NEW: A WHOLE ROW AT ONCE WHERE IT CAN (SEE SEEA7T)
+                NOP                         ; (KEEPS SEEAB AT ITS STOCK ADDRESS)
 SEEAB           JSR         ,Y              ; PERFORM THE APPROPRIATE MOVEMENT ACTION
                 DECB                        ;  DECREMENT THE HORIZONTAL MOVEMENT COUNTER
                 BNE         SEEAB           ; LOOP UNTIL ALL BYTES ON THIS ROW MOVED
@@ -3532,6 +3436,15 @@ SF854           PSHS        Y,B,A
                 TFM         Y+,X+           ; MOVE THEM UP; X ENDS AT THE LAST ROW
                 BSR         SF87B           ; FILL THE LAST ROW WITH SPACES
                 PULS        A,B,Y,PC
+; NEW: MOVED HERE, INTO THE BYTES THE FASTER SCROLL SAVED
+; BASIC'S MAIN LOOP IN THE DIRECT MODE (ALINK21): BACK TO FULL SPEED
+ALNK21T         LBSR        SPDCLR
+                JMP         SETTEXT         ; SET UP HI-RES TEXT MODE IF ENABLED
+; SOUND'S REPLACED INSTRUCTIONS (SEE SOUNDW)
+SOUNDW1         JSR         LA942           ; THE INSTRUCTIONS REPLACED
+                STB         SNDTON
+                JMP         SOUND+4
+                FILL        $FF,$F87B-*     ; (KEEPS SF87B AT ITS STOCK ADDRESS)
 ; FILL THE LAST ROW WITH SPACES
 SF87B           CLR         >H.CURSX        ; RESET THE COLUMN NUMBER TO ZERO
                 LDA         #ROWMAX-1       ; GET THE HIGHEST ROW NUMBER (ZERO IS LOWEST)
@@ -3724,31 +3637,26 @@ SFA06           PULS        B               ; GET THE NEW ATTRIBUTE BYTE FROM TH
 ; SPD.MD TELLS THE NMI SHIM WHICH MODE IS IN USE, AS MD CANNOT BE READ.
 ; SET THE SPEED AND MODE THE STATE CALLS FOR
 SPDSET          PSHS        CC,A
-SPDST1          CLRA                        ; NORMAL SPEED, EMULATION MODE...
+SPDST1          CLR         >SPD.MD         ; EMULATION MODE UNLESS NATIVE MODE IS ALLOWED BELOW
+                LDMD        #$00
+                CLRA                        ; NORMAL SPEED...
                 TST         >SPD.SLO        ; ...IF SOMETHING WANTS IT SLOW
-                BNE         SPDS1S
+                BNE         SPDST2
                 TST         >SPD.CAS        ; ...OR THE CASSETTE MOTOR IS ON
-                BNE         SPDS1S
-                TST         >SPD.EMU        ; EMULATION MODE FOR FOREIGN CODE
-                BNE         SPDS1E
-                TST         >SPD.CAP        ; AND FOR DISK I/O (DRIVEWIRE'S TIMED LOOPS)
-                BNE         SPDS1E
-                LDA         >SPD.NAT        ; NATIVE MODE WANTED?
-                BEQ         SPDS1E
-                LDMD        #$01            ; NATIVE MODE
-                STA         >SPD.MD
-                BRA         SPDS1C
-SPDS1E          LDMD        #$00            ; EMULATION MODE
-                CLR         >SPD.MD
-SPDS1C          LDA         >SPD.CUR        ; THE SPEED ASKED FOR
-                TST         >SPD.CAP        ; BUT NO FASTER THAN FAST...
-                BEQ         SPDST2
-                CMPA        #1              ; ...DURING FLOPPY DISK I/O
+                BNE         SPDST2
+                LDA         >SPD.CUR        ; THE SPEED ASKED FOR
+                TST         >SPD.CAP        ; DISK I/O (DRIVEWIRE'S TIMED LOOPS): EMULATION MODE,
+                BEQ         SPDS1N
+                CMPA        #1              ; AND NO FASTER THAN FAST (FLOPPY DISK I/O)
                 BLS         SPDST2
                 LDA         #1
                 BRA         SPDST2
-SPDS1S          LDMD        #$00            ; EMULATION MODE
-                CLR         >SPD.MD
+SPDS1N          TST         >SPD.EMU        ; EMULATION MODE FOR FOREIGN CODE
+                BNE         SPDST2
+                TST         >SPD.NAT        ; NATIVE MODE WANTED?
+                BEQ         SPDST2
+                LDMD        #$01            ; NATIVE MODE
+                INC         >SPD.MD
 SPDST2          STA         >SPD.NOW        ; THE SPEED IN USE
                 BEQ         SPDST4          ; BRANCH IF NORMAL
                 STA         >SAMREG+25      ; FAST: ANY VALUE BUT $5A ($01 OR $02 HERE)
@@ -3884,12 +3792,9 @@ KEYFST          LDU         #PIA0           ; THE INSTRUCTION REPLACED
                 INCA                        ; ALL UP ($FF)?
                 BNE         KEYFS1          ; NO: SCAN
                 LDD         KEYBUF          ; WAS ANY KEY DOWN LAST TIME?
-                ANDA        KEYBUF+2
-                ANDB        KEYBUF+3
-                ANDA        KEYBUF+4
-                ANDB        KEYBUF+5
-                ANDA        KEYBUF+6
-                ANDB        KEYBUF+7
+                ANDD        KEYBUF+2
+                ANDD        KEYBUF+4
+                ANDD        KEYBUF+6
                 ANDR        B,A
                 INCA
                 BNE         KEYFS1          ; YES: SCAN
@@ -4067,34 +3972,12 @@ DELAYW          TST         >SPD.NOW        ; ALREADY AT NORMAL SPEED?
 DLYRAW          LEAX        -1,X
                 BNE         DLYRAW
                 RTS
-; CASSETTE MOTOR ON (REPLACES LA7CA'S LDA PIA1+1)
-CASONW          PSHS        A
-                LDA         #1
-                STA         >SPD.CAS
-                PULS        A
-                LBSR        SPDSET
-                LDA         PIA1+1          ; THE INSTRUCTION REPLACED
-                JMP         LA7CA+3
-; CASSETTE MOTOR OFF (REPLACES LA7E9'S ANDCC #$AF AND LDA PIA1+1)
-CASOFW          CLR         >SPD.CAS
-                LBSR        SPDSET
-                ANDCC       #$AF            ; THE INSTRUCTIONS REPLACED
-                LDA         PIA1+1
-                JMP         LA7E9+5
-; LINE PRINTER (BIT BANGER) OUTPUT (REPLACES LA2BF'S PSHS AND ORCC)
-PRNTW           LBSR        SLOWDN
-                BSR         PRNTW1
-                LBRA        SPDRST
-PRNTW1          PSHS        X,B,A,CC        ; THE INSTRUCTIONS REPLACED
-                ORCC        #$50
-                JMP         LA2C3
+; (CASONW, CASOFW AND PRNTW ARE IN GAPS FURTHER UP, TO KEEP THE STOCK ROUTINES
+; AT THEIR STOCK ADDRESSES)
 ; SOUND (REPLACES SOUND'S FIRST TWO INSTRUCTIONS)
 SOUNDW          LBSR        SLOWDN
-                BSR         SOUNDW1
+                LBSR        SOUNDW1
                 LBRA        SPDRST
-SOUNDW1         JSR         LA942           ; THE INSTRUCTIONS REPLACED
-                STB         SNDTON
-                JMP         SOUND+4
 ; PLAY (REPLACES PLAY'S FIRST TWO INSTRUCTIONS)
 PLAYW           LBSR        SLOWDN
                 BSR         PLAYW1
@@ -4102,6 +3985,166 @@ PLAYW           LBSR        SLOWDN
 PLAYW1          LDX         ZERO            ; THE INSTRUCTIONS REPLACED
                 LDB         #$01
                 JMP         PLAY+4
+
+; -----------------------------------------------------------------------------
+; MOVED OUT OF LINE (NEW), SO THE STOCK ROUTINES STAY AT THEIR STOCK ADDRESSES
+; -----------------------------------------------------------------------------
+; BASIC 2.0 COMMAND DISPATCH TABLE
+
+; TOKEN #
+COMDIS20        FDB         WIDTH           ; WIDTH E2
+                FDB         PALETTE         ; PALETTE E3
+                FDB         HSCREEN         ; HSCREEN E4
+                FDB         LPOKE           ; LPOKE E5
+                FDB         HCLS            ; HCLS E6
+                FDB         HCOLOR          ; HCOLOR E7
+                FDB         HPAINT          ; HPAINT E8
+                FDB         HCIRCLE         ; HCIRCLE E9
+                FDB         HLINE           ; HLINE EA
+                FDB         HGET            ; HGET EB
+                FDB         HPUT            ; HPUT EC
+                FDB         HBUFF           ; HBUFF ED
+                FDB         HPRINT          ; HPRINT EE
+                FDB         ERR             ; ERR EF
+                FDB         BRK             ; BRK F0
+                FDB         LOCATE          ; LOCATE F1
+                FDB         HSTAT           ; HSTAT F2
+                FDB         HSET            ; HSET F3
+                FDB         HRESET          ; HRESET F4
+                FDB         HDRAW           ; HDRAW F5
+                FDB         CMP             ; CMP F6
+                FDB         RGB             ; RGB F7
+                FDB         ATTR            ; ATTR F8
+                FDB         SPEED           ; SPEED F9 (NEW)
+
+
+; NEW (ALINK19): EMPTY THE LINE CACHE (ADDRESS 0 IS NEVER A LINE); ACCD = 0
+ALNK19T         PSHS        X
+                LDX         #LN.TAB
+ALNK19          STD         ,X++
+                CMPX        #LN.TAB+32
+                BNE         ALNK19
+                PULS        X
+                LDA         #$FF            ; INDICATES NO ERROR
+                STA         >H.ERROR        ; RESET ERROR NUMBER TO NO ERROR
+                RTS
+
+; HCLS (CLRHIRES), WITH THE PIXEL BYTE IN ACCB
+HCLST
+; NEW: FILL MEMORY FROM HRESSCRN TO $A000 WITH ACCB BY 'STACK BLASTING' WITH PSHU.
+; THE SCREEN IS IN TASK 1, WHERE THE STACK IS NOT: WITH INTERRUPTS OFF, NOTHING
+; TOUCHES THE STACK UNTIL TASK 0 IS BACK.
+                PSHS        Y,U
+                TFR         B,A             ; THE FILL BYTE IN A, B, X, Y AND W
+                TFR         D,X
+                TFR         D,Y
+                TFR         D,W
+                LDU         #BASIC          ; FILL DOWNWARD FROM THE END OF THE SCREEN
+                ORCC        #$50            ; NO INTERRUPTS
+                LDB         #$01
+                STB         INIT1           ; TASK REGISTER 1: THE HI-RES SCREEN
+                TFR         A,B
+HCLS1           PSHU        D,X,Y           ; 16 BYTES A LOOP
+                PSHUW
+                PSHU        D,X,Y
+                PSHUW
+                CMPU        #HRESSCRN       ; AT THE START OF THE SCREEN?
+                BNE         HCLS1           ; KEEP 'CLEARING' UNTIL DONE
+                CLR         INIT1           ; TASK REGISTER 0 (CLR ONLY READS IT, WHICH DOES NOTHING)
+                ANDCC       #$AF            ; INTERRUPTS BACK ON
+                LDX         #BASIC          ; AS THE OLD LOOP LEFT IT
+                PULS        Y,U,PC
+
+SE788T          ORCC        #$50            ; NO INTERRUPTS
+                LDB         #$01
+                STB         INIT1           ; TASK REGISTER 1: THE HI-RES SCREEN
+                LDB         ALLCOL
+                EORB        ,X              ; THE BITS THAT DIFFER FROM THE COLOR
+                ANDR        A,B             ; ONLY IN THIS PIXEL
+                TFR         B,A
+                EORA        ,X              ; CHANGE THEM
+                STA         ,X
+                ORB         CHGFLG          ; NOTE ANY CHANGE
+                STB         CHGFLG
+                CLRB
+                STB         INIT1           ; TASK REGISTER 0
+                ANDCC       #$AF            ; INTERRUPTS BACK ON
+                RTS
+
+; HLINE'S HORIZONTAL LINE (SE921), Y PIXELS FROM (X), MASK ACCA, U = THE MOVE RIGHT
+; NEW: PIXEL BY PIXEL TO A BYTE BOUNDARY, THEN WHOLE BYTES, THEN PIXEL BY PIXEL
+SE921T          LBSR        SEA16           ; POINT U TO ROUTINE TO MOVE PIXEL POINTERS TO RIGHT
+                PSHS        A,X
+                LDX         #HLTAB-2        ; THE LEFTMOST PIXEL MASK AND PIXELS PER BYTE
+                LDB         HRMODE
+                ASLB
+                ABX
+                CLRE
+                LDF         1,X             ; W = PIXELS PER BYTE
+                LDB         ,X              ; B = MASK OF THE LEFTMOST PIXEL IN A BYTE
+                PULS        A,X
+SE921X          CMPR        A,B             ; AT THE START OF A BYTE?
+                BEQ         SE92A           ; YES: TRY WHOLE BYTES
+SE923           PSHS        B
+                STA         VD7             ; SAVEL PIXEL MASK
+                JSR         >SE788          ; TURN ON PIXEL
+                LDA         VD7             ; GET OLD PIXEL MASK
+                JSR         ,U              ; MOVE TO NEXT ONE TO RIGHT
+                PULS        B
+                LEAY        -01,Y           ; DEC COUNTER
+                BNE         SE921X          ; LOOP IF NOT DONE
+                RTS
+SE92A           CMPR        W,Y             ; A WHOLE BYTE LEFT?
+                BLO         SE923           ; NO
+                ORCC        #$50            ; NO INTERRUPTS; NO STACK IN TASK 1
+                LDA         #$01
+                STA         INIT1           ; TASK REGISTER 1: THE HI-RES SCREEN
+SE92B           LDA         ,X              ; NOTE ANY CHANGE
+                EORA        ALLCOL
+                ORA         CHGFLG
+                STA         CHGFLG
+                LDA         ALLCOL
+                STA         ,X+             ; A WHOLE BYTE OF PIXELS
+                SUBR        W,Y
+                BEQ         SE92C           ; DONE
+                CMPR        W,Y
+                BHS         SE92B           ; ANOTHER WHOLE BYTE
+SE92C           CLR         INIT1           ; TASK REGISTER 0
+                ANDCC       #$AF
+                TFR         B,A             ; THE LEFTMOST PIXEL'S MASK
+                CMPY        #0
+                BNE         SE923           ; THE PIXELS LEFT OVER
+                RTS
+; LEFTMOST PIXEL MASK AND PIXELS PER BYTE FOR HSCREEN 1-4
+HLTAB           FCB         $C0,4,$F0,2,$80,8,$C0,4
+
+; HGET/HPUT'S ROW LOOP (SEEA7)
+SEEA7T          LDB         HOREND+1        ; GET THE LS BYTE OF HORIZONTAL DIFFERENCE
+                PSHS        X               ; SAVE THE MOVEMENT POINTER
+; NEW: A WHOLE ROW AT ONCE IF IT FITS IN THE BUFFER; OTHERWISE BYTE BY BYTE AS
+; BEFORE, SO THE 'FC' ERROR COMES AT THE SAME BYTE
+                CLRA
+                ADDD        VCF             ; WHERE THE BUFFER POINTER WOULD END
+                CMPD        VD1
+                LBHI        SEEAB           ; PAST THE END OF THE BUFFER: THE OLD WAY
+                LDU         VCF
+                STD         VCF             ; THE BUFFER POINTER AFTER THIS ROW
+                LEAU        1,U             ; THE FIRST BUFFER BYTE FOR THIS ROW
+                CLRE
+                LDF         HOREND+1        ; W = BYTES IN THE ROW
+                CMPY        #SEEC0          ; HGET?
+                BNE         SEEA8
+                TFM         X+,U+           ; SCREEN TO BUFFER
+                BRA         SEEAA
+SEEA8           CMPY        #SEEEF          ; HPUT PSET?
+                BNE         SEEA9
+                TFM         U+,X+           ; BUFFER TO SCREEN
+                BRA         SEEAA
+SEEA9           JSR         2,Y             ; THE ACTION, PAST ITS BSR SEEC7: BUFFER BYTE AT (U)
+                LEAU        1,U
+                DECF
+                BNE         SEEA9
+SEEAA           JMP         SEEAE
 
 ; (ABOUT 1K OF UNUSED BYTES, NEVER REFERENCED, WERE HERE; REMOVED TO MAKE ROOM)
 

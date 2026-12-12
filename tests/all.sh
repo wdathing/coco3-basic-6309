@@ -5,7 +5,7 @@ dir=$(dirname "$0")
 rom=${1:-$dir/../src/coco3-6309.rom}
 res=$dir/results
 fail=0
-"$dir/layout.sh" "${rom%.rom}.lst" | tail -1 | grep -q ', 0 moved' && echo "ok    layout" || { echo "FAIL  layout"; fail=1; }
+"$dir/layout.sh" "${rom%.rom}.lst" >/dev/null && echo "ok    layout" || { echo "FAIL  layout"; fail=1; }
 check() {  # NAME EXPECTED ACTUAL
 	if [ "$2" = "$3" ]; then echo "ok    $1"
 	else echo "FAIL  $1"; echo "  want: $2"; echo "  got:  $3"; fail=1; fi
@@ -37,6 +37,7 @@ check "text" "$(cat "$res/text-stock.txt")" "$("$dir/text.sh" "$rom")"
 check "fpadd" "6300 55519-.463105368" "$(SPEED=fast ROM=$rom "$dir/run-bas.sh" "$dir/fpadd.bas")"  # the stock ROM's result
 check "vars" "819S 21 44 508 5 0 0T 0 6 23 5 15 8 8 8 14 3 9 0 90 90 26 10 259TXTTX" "$(ROM=$rom "$dir/run-bas.sh" "$dir/vars.bas")"  # the stock ROM's result
 check "lines" "ABCSDTEFHGABCSDTEFHGHGHIJKZU 7 777LMNNU 7 204NNV" "$(ROM=$rom "$dir/run-bas.sh" "$dir/lines.bas")"  # the stock ROM's result
+check "vlines" "N 384 F 0" "$(ROM=$rom "$dir/run-bas.sh" "$dir/vlines.bas")"  # the stock ROM's result
 check "numparse" "14365" "$(ROM=$rom "$dir/run-bas.sh" "$dir/numparse.bas")"  # the stock ROM's result
 keys="65 - - 65 255 - 98 66 - 66 94 13 64 66 - - BRK"  # the stock ROM's result
 check "keys" "$keys" "$(ROM=$rom "$dir/run-bas.sh" "$dir/keys.bas")"

@@ -85,10 +85,14 @@ The overall figure is the geometric mean.
 
 ## Compatibility
 
-- Disk ROMs and programs call into Color and Extended BASIC, so every
-  routine there is at its stock address. `tests/layout.sh` checks this.
-- Super Extended BASIC's routines have moved. Its RAM hooks and vectors
-  have not.
+- Disk ROMs and programs call into Color, Extended and Super Extended BASIC,
+  sometimes into the middle of a routine, so every routine is at its stock
+  address. CMOC-compiled programs, such as FujiNet's CONFIG, are one example:
+  CMOC's `width()` calls $F643, inside `WIDTH`. Where a routine was rewritten,
+  its stock address jumps to the new code at the end of the ROM.
+  `tests/layout.sh` checks every label, and the addresses CMOC calls.
+  (Version 1.0 moved Super Extended BASIC's routines, and FujiNet's CONFIG
+  stopped with `?FC ERROR IN 110`. Fixed in 1.1.)
 - HDB-DOS's DriveWire transfers are timed loops and fail in native mode and at
   turbo. `SPEED 1,0` (double speed, emulation mode) should suit it, but that is
   untested.

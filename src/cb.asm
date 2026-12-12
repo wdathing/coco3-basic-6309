@@ -3781,6 +3781,10 @@ FADDY           STF         FPSBYT          ; SHIFT WHOLE BYTES RIGHT
                 DEC         ,S
                 BNE         FADDY
                 LBRA        FADDC           ; THEN BITS
+; ERLIN (SUPER EXTENDED BASIC): MOVED HERE TO FILL THE GAP
+ERLINT          LDD         >H.ERLINE       ; GET THE LINE NUMBER WHERE THE ERROR OCCURRED
+                STD         FPA0+2          ; CONVERT IT TO AN UNSIGNED FLOATING POINT NUMBER
+                JMP         >L880E          ; (FIXED: WAS GIVABF, SIGNED, SO LINES OVER 32767 WERE NEGATIVE)
                 FILL        $FF,$BA18-*
 LBA18           BCS         LBA1C           ; BRANCH IF POSITIVE MANTISSA
                 BSR         LBA79           ; NEGATE FPA0 MANTISSA
@@ -4302,7 +4306,7 @@ LBD86           JMP         >BNK.NUM        ; NEW: INTEGER FAST PATH IN THE CODE
 ; NEW: THIS ROM'S SIGNATURE, FOR PROGRAMS: PEEK(&HBD89) IS ASC("E"), THEN THE
 ; VERSION, MAJOR AND MINOR (THE STOCK ROM HAS $46,$D7,$45 HERE)
 ROMSIG          FCC         "E"
-                FCB         1,0
+                FCB         1,1
 ; THE OLD CODE: THE RIGHT DECIMAL COUNTER MINUS THE DECIMAL POINT FLAG (0 OR -1)
 LBD8C           PSHS        A               ; SAVE NEW DIGIT ON STACK
                 JSR         >LBB6A          ; MULTIPLY FPA0 BY 10
