@@ -523,8 +523,10 @@ BNUM7           STX         >BNK.RT
 ; FROM AN EXPONENT OF 2^32.  EXACT, SO NO ROUNDING.  FP0SGN IS 0 ALREADY.
 BNUM9           CLR         FPSBYT
                 LDX         #$A0            ; 2^32
+                LDD         FPA0            ; 0: EXPONENT 0.  NOT LDQ'S Z FLAG: ON A
+                ORD         FPA0+2          ; REAL 6309 IT LOOKS AT D ONLY, SO 3000
+                BEQ         BNUM9Z          ; ($00000BB8) READ AS 0
                 LDQ         FPA0
-                BEQ         BNUM9Z          ; 0: EXPONENT 0
 BNUM9A          TSTA                        ; A WHOLE BYTE OF ZEROS AT THE TOP?
                 BNE         BNUM9C
                 TFR         B,A             ; SHIFT 8
@@ -944,7 +946,7 @@ DSKMSG          FCC         "UNDER LICENSE FROM MICROSOFT"
                 FCB         $0D
 MWAREMS         FCC         "AND MICROWARE SYSTEMS CORP."
                 FCB         $0D
-                FCC         "ENHANCED FOR THE 6309 V1.2"
+                FCC         "ENHANCED FOR THE 6309 V1.3"
 SE313           FCB         $0D,$0D,$00
 ; LINE PRINTER (BIT BANGER) OUTPUT (REPLACES LA2BF'S PSHS AND ORCC)
 PRNTW           LBSR        SLOWDN

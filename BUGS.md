@@ -25,6 +25,15 @@ whose "Bugs" section lists them with Spectral's approved fixes.
 | Mixing Extended BASIC and Super Extended BASIC graphics commands (`LINE` after `HLINE`) can corrupt the program, because both use the same direct page variables | Needs separate variables, not a small fix |
 | A routine near `SF963` removes a string from the string stack without resetting `LASTPT`, which Unravelled says "may cause bugs" | No failing case known yet |
 
+## Bugs in this ROM
+
+Bugs this ROM itself had, now fixed.
+
+| Version | Bug | Cause | Fix |
+|---|---|---|---|
+| 1.0 | A vertical `HLINE` could run away and write over memory | The byte-at-a-time horizontal path was also used for vertical lines | Vertical lines use the stock pixel loop again (`SE921`); `tests/vlines.bas` |
+| 1.0-1.2 | On a real 6309, decimal numbers below 65536 read as 0: `PRINT 3000` printed 0, so `CLEAR 3000` reserved no string space and the next string gave ?OS. Hex numbers were fine. XRoar did not show it | The number reader (`BNUM9`) tested for 0 with `LDQ`'s Z flag. On a real HD6309 `LDQ` sets Z from D only, so $00000BB8 looked like 0 | Test D OR W instead. XRoar's `LDQ` from memory now behaves as the chip does (it already did for `LDQ #`), so `tests/numparse.bas` catches it. `bench/OPTEST.DSK` checks the 6309 instructions the number reader uses on real hardware |
+
 ## Not a bug
 
 * Spectral's "force HSCREEN to clear the hi-res screen" poke (`&HE6C6`) turns the
