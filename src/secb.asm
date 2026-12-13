@@ -444,7 +444,7 @@ INTIMAGE        FCB         $55             ; VALIDITY FLAG (INTERRUPT VECTORS V
                 LBRA        (INTIMAGE+1)-(INT.JUMP)+SW3VEC
                 LBRA        (INTIMAGE+1)-(INT.JUMP)+SW2VEC
                 LBRA        (INTIMAGE+1)-(INT.JUMP)+FRQVEC
-                LBRA        (INTIMAGE+1)-(INT.JUMP)+IRQVEC
+                LBRA        (INTIMAGE+1)-(INT.JUMP)+IRQSHM ; NEW: NATIVE MODE SHIM, THEN IRQVEC
                 LBRA        (INTIMAGE+1)-(INT.JUMP)+SWIVEC
                 LBRA        (INTIMAGE+1)-(INT.JUMP)+NMISHM ; NEW: NATIVE MODE SHIM, THEN NMIVEC
 
@@ -946,7 +946,7 @@ DSKMSG          FCC         "UNDER LICENSE FROM MICROSOFT"
                 FCB         $0D
 MWAREMS         FCC         "AND MICROWARE SYSTEMS CORP."
                 FCB         $0D
-                FCC         "ENHANCED FOR THE 6309 V1.3"
+                FCC         "ENHANCED FOR THE 6309 V1.4"
 SE313           FCB         $0D,$0D,$00
 ; LINE PRINTER (BIT BANGER) OUTPUT (REPLACES LA2BF'S PSHS AND ORCC)
 PRNTW           LBSR        SLOWDN
@@ -3942,25 +3942,35 @@ USRW            LBSR        CAPON
 USRW1           JSR         L891C           ; THE INSTRUCTIONS REPLACED
                 LDX         ,X
                 JMP         L892C+4         ; ITS RTS CALLS THE ROUTINE, WHICH RETURNS TO USRW
-; NMI IN NATIVE MODE. THE DISK ROMS' NMI HANDLERS STORE A NEW RETURN ADDRESS AT
-; 10,S, WHERE THE 6809 STACKS PC; THE 6309 IN NATIVE MODE STACKS E AND F TOO, SO
-; THAT IS U. GIVE THE HANDLER A COPY OF THE FRAME WHOSE PC RETURNS HERE AND WHOSE
-; U HOLDS THE REAL RETURN ADDRESS: IF THE HANDLER CHANGES IT, WE GET THE CHANGE.
-NMISHM          TST         >SPD.MD         ; NATIVE MODE?
-                BNE         NMISH1          ; YES
-                JMP         NMIVEC          ; NO: THE FRAME IS THE 6809 ONE
-NMISH1          TFR         S,X             ; THE FRAME: CC,A,B,E,F,DP,X,Y,U,PC
-                LEAS        -14,S           ; ROOM FOR THE COPY
-                TFR         S,Y
-                LDW         #14
-                TFM         X+,Y+           ; COPY THE FRAME (THE REGISTERS ARE IN IT)
-                LDD         14+12,S         ; THE REAL RETURN ADDRESS
-                STD         10,S            ; GOES WHERE THE HANDLER LOOKS FOR PC
-                LDD         #NMISH2
-                STD         12,S            ; THE COPY RETURNS TO NMISH2
-                JMP         NMIVEC          ; THE HANDLER, IN RAM
-NMISH2          STU         12,S            ; THE (MAYBE NEW) RETURN ADDRESS; U IS IN THE FRAME
+; NMI AND IRQ IN NATIVE MODE.  HANDLERS WRITTEN FOR THE 6809 FIND THE REGISTERS
+; IN THE FRAME AT THE 6809'S OFFSETS: THE DISK ROMS' NMI HANDLERS STORE A NEW
+; RETURN ADDRESS AT 10,S, AND EXTENDED BASIC'S PLAY TIMER (L9C51, ALSO IN
+; PROGRAMS THAT LOAD THEIR OWN COPY OF PLAY) TAKES U FROM 7,S AFTER PULS A.  THE
+; 6309 IN NATIVE MODE STACKS E AND F TOO, SO THOSE ARE THE WRONG REGISTERS.  GIVE
+; THE HANDLER A 6809 FRAME OF THE SAME REGISTERS (STILL IN THE CPU) WHOSE PC IS
+; THE REAL RETURN ADDRESS, ABOVE A RETURN TO THE STUB AFTER THE ENTRY'S BSR.  THE
+; HANDLER'S RTI (NATIVE, 14 BYTES) GOES TO THE STUB WITH THAT PC (MAYBE CHANGED)
+; IN U; THE STUB PUTS IT IN THE REAL FRAME AND RETURNS THROUGH IT.  THE WORD
+; AFTER THE STUB IS THE HANDLER.  IN EMULATION MODE THE FRAME IS THE 6809 ONE.
+NMISHM          BSR         INTSHM
+                STU         12,S
                 RTI
+                FDB         NMIVEC
+IRQSHM          BSR         INTSHM
+                STU         12,S
+                RTI
+                FDB         IRQVEC
+INTSHM          TST         >SPD.MD         ; NATIVE MODE?
+                BEQ         INTSH2          ; NO
+                LDW         14,S            ; THE REAL RETURN ADDRESS (FRAME PC, ABOVE OURS)
+                PSHSW                       ; THE COPY'S PC
+                PSHS        U,Y,X,DP,B,A,CC ; THE COPY'S REGISTERS, 6809 ORDER
+                LDA         14,S            ; THE FRAME'S CC (I AND E AS THE INTERRUPT LEFT THEM)
+                STA         ,S
+                LDX         12,S            ; THE STUB
+                FCB         $8C             ; CMPX #: SKIP THE PULS
+INTSH2          PULS        X               ; THE STUB; DROP IT
+                JMP         [3,X]           ; THE HANDLER
 ; 6309 TRAP: ILLEGAL INSTRUCTION OR DIVISION BY ZERO. REPORT IT AS A BASIC ERROR
 ; (THE ERROR HANDLER RESETS THE STACK AND THE MODE).
 TRAPH           ANDCC       #$AF            ; THE TRAP MASKED IRQ AND FIRQ; ON ERR GOTO WOULD LEAVE THEM SO

@@ -1,11 +1,11 @@
 # Enhanced 6309 BASIC for the CoCo 3: cheat sheet
 
-Version 1.3. Everything in stock CoCo 3 BASIC works as before. This sheet
+Version 1.4. Everything in stock CoCo 3 BASIC works as before. This sheet
 covers only what is new or different.
 
 ## Is it running?
 
-At power-on the banner ends with `ENHANCED FOR THE 6309 V1.3`.
+At power-on the banner ends with `ENHANCED FOR THE 6309 V1.4`.
 
 From a program:
 
@@ -117,6 +117,12 @@ below.
   stock addresses. The floating point routines and the variable and line
   lookups change the 6309's W register (E and F), so save it before calling
   them.
+- **Interrupt handlers see a 6809 stack frame.** BASIC runs in native mode,
+  where the 6309 also stacks E and F. Handlers reached through the RAM vectors
+  (`&H10C` IRQ, `&H109` NMI) get a copy laid out as on a 6809, so code that
+  reads the saved registers (`LDS 7,S`, `STX 10,S`) works. A changed return
+  address is kept; other changed registers are not. A handler installed at
+  `&HFEF7` itself sees the native frame.
 
 ## Test and benchmark disks
 

@@ -33,6 +33,7 @@ Bugs this ROM itself had, now fixed.
 |---|---|---|---|
 | 1.0 | A vertical `HLINE` could run away and write over memory | The byte-at-a-time horizontal path was also used for vertical lines | Vertical lines use the stock pixel loop again (`SE921`); `tests/vlines.bas` |
 | 1.0-1.2 | On a real 6309, decimal numbers below 65536 read as 0: `PRINT 3000` printed 0, so `CLEAR 3000` reserved no string space and the next string gave ?OS. Hex numbers were fine. XRoar did not show it | The number reader (`BNUM9`) tested for 0 with `LDQ`'s Z flag. On a real HD6309 `LDQ` sets Z from D only, so $00000BB8 looked like 0 | Test D OR W instead. XRoar's `LDQ` from memory now behaves as the chip does (it already did for `LDQ #`), so `tests/numparse.bas` catches it. `bench/OPTEST.DSK` checks the 6309 instructions the number reader uses on real hardware |
+| 1.0-1.3 | A program that loads its own copy of stock `PLAY` (Burger Time's MUSIC.BIN) crashed at the end of its first note | BASIC runs in 6309 native mode, where an interrupt also stacks E and F. Stock PLAY's timer, called from the IRQ, takes U from `7,S` (6809 offset), got the wrong word and returned into garbage. This ROM's own PLAY was safe: it runs in emulation mode | IRQ and NMI handlers reached through the RAM vectors get a 6809-layout copy of the frame (`INTSHM`, which replaces the NMI-only shim); `tests/playnative.bas` |
 
 ## Not a bug
 

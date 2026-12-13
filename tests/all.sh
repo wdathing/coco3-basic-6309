@@ -39,6 +39,9 @@ check "vars" "819S 21 44 508 5 0 0T 0 6 23 5 15 8 8 8 14 3 9 0 90 90 26 10 259TX
 check "lines" "ABCSDTEFHGABCSDTEFHGHGHIJKZU 7 777LMNNU 7 204NNV" "$(ROM=$rom "$dir/run-bas.sh" "$dir/lines.bas")"  # the stock ROM's result
 check "vlines" "N 384 F 0" "$(ROM=$rom "$dir/run-bas.sh" "$dir/vlines.bas")"  # the stock ROM's result
 check "numparse" "14365" "$(ROM=$rom "$dir/run-bas.sh" "$dir/numparse.bas")"  # the stock ROM's result
+# A program's own copy of stock PLAY, in native mode (its timer reads the IRQ frame)
+check "play native" "PLAYED" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/playnative.bas")"
+check "play native turbo" "PLAYED" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/playnative.bas" -machine-opt gimez)"
 keys="65 - - 65 255 - 98 66 - 66 94 13 64 66 - - BRK"  # the stock ROM's result
 check "keys" "$keys" "$(ROM=$rom "$dir/run-bas.sh" "$dir/keys.bas")"
 check "keys turbo" "$keys" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/keys.bas" -machine-opt gimez)"
