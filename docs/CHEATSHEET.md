@@ -1,11 +1,11 @@
 # Enhanced 6309 BASIC for the CoCo 3: cheat sheet
 
-Version 1.4. Everything in stock CoCo 3 BASIC works as before. This sheet
+Version 1.5. Everything in stock CoCo 3 BASIC works as before. This sheet
 covers only what is new or different.
 
 ## Is it running?
 
-At power-on the banner ends with `ENHANCED FOR THE 6309 V1.4`.
+At power-on the banner ends with `ENHANCED FOR THE 6309 V1.5`.
 
 From a program:
 

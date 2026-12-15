@@ -11,7 +11,7 @@ whose "Bugs" section lists them with Spectral's approved fixes.
 
 | Bug | Stock behaviour | Fix |
 |---|---|---|
-| `PALETTE RGB` and `PALETTE CMP` copy only 15 of the 16 palette registers | Register 15 keeps whatever it had | Copy 16 (`SE648`), Spectral's fix |
+| `PALETTE RGB` and `PALETTE CMP` copy only 15 of the 16 palette registers | Register 15 keeps whatever it had | Copy 16 (`SE648`) with a block move. The count byte at `$E649` stays stock (15): programs that apply Spectral's fix themselves (poke 16 there) check for 16 to see whether they already have |
 | `HPUT ...,NOT` | Complements the screen under the rectangle and ignores the buffer | Complement the buffer (`SEF10`), Spectral's fix |
 | `HDRAW` relative moves of -256 or more, such as `"BM-320,+0"` | Negates only the low byte, so the move goes the wrong way | `JSR NEGACCD`, Spectral's fix |
 | `ERLIN` for an error in a line over 32767 | Negative: the line number is converted as a signed integer | Convert it unsigned. As a result an error in direct mode gives `ERLIN` 65535, not -1 |
@@ -34,6 +34,7 @@ Bugs this ROM itself had, now fixed.
 | 1.0 | A vertical `HLINE` could run away and write over memory | The byte-at-a-time horizontal path was also used for vertical lines | Vertical lines use the stock pixel loop again (`SE921`); `tests/vlines.bas` |
 | 1.0-1.2 | On a real 6309, decimal numbers below 65536 read as 0: `PRINT 3000` printed 0, so `CLEAR 3000` reserved no string space and the next string gave ?OS. Hex numbers were fine. XRoar did not show it | The number reader (`BNUM9`) tested for 0 with `LDQ`'s Z flag. On a real HD6309 `LDQ` sets Z from D only, so $00000BB8 looked like 0 | Test D OR W instead. XRoar's `LDQ` from memory now behaves as the chip does (it already did for `LDQ #`), so `tests/numparse.bas` catches it. `bench/OPTEST.DSK` checks the 6309 instructions the number reader uses on real hardware |
 | 1.0-1.3 | A program that loads its own copy of stock `PLAY` (Burger Time's MUSIC.BIN) crashed at the end of its first note | BASIC runs in 6309 native mode, where an interrupt also stacks E and F. Stock PLAY's timer, called from the IRQ, takes U from `7,S` (6809 offset), got the wrong word and returned into garbage. This ROM's own PLAY was safe: it runs in emulation mode | IRQ and NMI handlers reached through the RAM vectors get a 6809-layout copy of the frame (`INTSHM`, which replaces the NMI-only shim); `tests/playnative.bas` |
+| 1.0-1.4 | BASIC PAC-MAN showed nothing playable | It skips its set-up (its graphics characters, its colours) when `PEEK(&HE649)=16`, its sign that it has already poked Spectral's PALETTE fix in. This ROM had the fix as that very poke | Keep the stock byte and copy all 16 registers with `TFM`; `tests/layout.sh` checks the byte |
 
 ## Not a bug
 

@@ -4306,7 +4306,7 @@ LBD86           JMP         >BNK.NUM        ; NEW: INTEGER FAST PATH IN THE CODE
 ; NEW: THIS ROM'S SIGNATURE, FOR PROGRAMS: PEEK(&HBD89) IS ASC("E"), THEN THE
 ; VERSION, MAJOR AND MINOR (THE STOCK ROM HAS $46,$D7,$45 HERE)
 ROMSIG          FCC         "E"
-                FCB         1,4
+                FCB         1,5
 ; THE OLD CODE: THE RIGHT DECIMAL COUNTER MINUS THE DECIMAL POINT FLAG (0 OR -1)
 LBD8C           PSHS        A               ; SAVE NEW DIGIT ON STACK
                 JSR         >LBB6A          ; MULTIPLY FPA0 BY 10

@@ -946,7 +946,7 @@ DSKMSG          FCC         "UNDER LICENSE FROM MICROSOFT"
                 FCB         $0D
 MWAREMS         FCC         "AND MICROWARE SYSTEMS CORP."
                 FCB         $0D
-                FCC         "ENHANCED FOR THE 6309 V1.4"
+                FCC         "ENHANCED FOR THE 6309 V1.5"
 SE313           FCB         $0D,$0D,$00
 ; LINE PRINTER (BIT BANGER) OUTPUT (REPLACES LA2BF'S PSHS AND ORCC)
 PRNTW           LBSR        SLOWDN
@@ -1306,11 +1306,13 @@ SE634           PSHS        X               ; SAVE THE SOURCE REGISTER POINTER
                 SYNC                        ;  COPY IMMEDIATELY AFTER AN INTERRUPT TO PREVENT SPARKING
                 BSR         SE648           ; COPY THE SOURCE REGISTER DATE INTO THE PALETTE REGISTERS
                 RTS
-SE648           LDB         #16             ; NUMBER OF BYTES TO COPY (FIXED: WAS 16-1, LEAVING OUT REGISTER 15)
-SE64A           LDA         ,X+             ; GET A BYTE
-                STA         ,Y+             ; MOVE IT
-                DECB                        ;  BUMP COUNTER DOWN ONE
-                BNE         SE64A           ; LOOP UNTIL DONE
+; FIXED: THE STOCK LOOP COPIED 16-1 BYTES, LEAVING OUT REGISTER 15.  SPECTRAL'S
+; FIX POKES 16 INTO $E649, AND PROGRAMS THAT APPLY IT THEMSELVES TAKE 16 THERE TO
+; MEAN THEY ALREADY HAVE (BASIC PAC-MAN THEN SKIPS ITS SET-UP): KEEP THE STOCK
+; BYTE AND COPY ALL 16 WITH A BLOCK MOVE.  A POKE OF 16 THERE CHANGES NOTHING.
+SE648           LDB         #16-1           ; THE STOCK INSTRUCTION, NOW UNUSED
+SE64A           LDW         #16             ; NUMBER OF BYTES TO COPY
+                TFM         X+,Y+           ; MOVE THEM
                 ANDCC       #$AF            ; ENABLE IRQ, FIRQ INTERRUPTS
                 RTS
 

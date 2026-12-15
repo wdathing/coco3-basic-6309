@@ -50,5 +50,13 @@ if os.path.exists(rom) and os.path.exists(stock):
     for d in diff:
         print('cmoc: code at $%04X differs from stock' % d)
     print('cmoc: %d entry points checked, %d differ' % (6, len(diff)))
+    # Bytes programs PEEK to see whether they have patched the ROM themselves:
+    # BASIC PAC-MAN takes 16 at $E649 (Spectral's PALETTE fix) to mean it has.
+    marks = []
+    for addr, n in ((0xE648, 2),):
+        if a[addr - 0x8000:addr - 0x8000 + n] != b[addr - 0x8000:addr - 0x8000 + n]:
+            marks.append(addr)
+            print('marker: byte at $%04X differs from stock' % addr)
+    diff += marks
 sys.exit(1 if bad or diff else 0)
 PY
