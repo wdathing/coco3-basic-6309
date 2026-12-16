@@ -43,3 +43,10 @@ Bugs this ROM itself had, now fixed.
   Stock `HSCREEN` already clears it.
 * `HPRINT` tests `VALTYP` with `BNE` where Unravelled suggests `BMI`; `VALTYP` is
   only ever 0 or `$FF`, so they behave the same.
+* In XRoar, a program that reads a PIA data register while the interrupt line is
+  changing can get a storm of interrupts with no flag set. Reading the register
+  clears the IRQ, but XRoar has already queued it to be raised 1 µs later, and
+  that queued event still fires. In native mode each spurious IRQ nests, and the
+  stack grows by 14 bytes until it runs into the program. This is an XRoar bug
+  (`mc6821.c`), not a ROM bug; the local XRoar build dequeues the event on a
+  read. The screen editor reads the key state from `KEYBUF`, not from the PIA.

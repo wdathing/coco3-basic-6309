@@ -1,11 +1,11 @@
 # Enhanced 6309 BASIC for the CoCo 3: cheat sheet
 
-Version 1.5. Everything in stock CoCo 3 BASIC works as before. This sheet
+Version 1.6. Everything in stock CoCo 3 BASIC works as before. This sheet
 covers only what is new or different.
 
 ## Is it running?
 
-At power-on the banner ends with `ENHANCED FOR THE 6309 V1.5`.
+At power-on the banner ends with `ENHANCED FOR THE 6309 V1.6`.
 
 From a program:
 
@@ -84,6 +84,50 @@ stock CoCo 3:
 Results are bit for bit the same as the stock ROM's, apart from the bug fixes
 below.
 
+## Full screen editor
+
+At the OK prompt, and whenever a program waits in `INPUT` or `LINE INPUT`,
+you can edit anything on the screen. It works on the 32, 40 and 80 column
+screens.
+
+**To start:** hold CTRL and press an arrow key. This puts you in screen mode,
+and the cursor moves freely over the screen.
+
+**In screen mode:**
+
+| Keys | What they do |
+|---|---|
+| CTRL + any arrow | Move the cursor |
+| ← or → | Move the cursor (nothing is erased) |
+| SHIFT + ← | Go to the start of the row |
+| Letters, digits, symbols | Type over the character under the cursor |
+| CTRL + I | Insert a space at the cursor |
+| CTRL + D | Delete the character at the cursor |
+| ENTER | Enter the line under the cursor, as if you had typed it |
+| BREAK, CLEAR | Leave screen mode, then work as usual |
+
+↑ without CTRL still types `^`, and ↓ alone does nothing.
+
+**Example:** `LIST` the program. Move to a line with CTRL+↑. Fix the line by
+typing over it, then press ENTER. BASIC stores the line, just as if you had
+typed it.
+
+**What ENTER takes:**
+
+- The whole line under the cursor, without the blanks at its end.
+- A long line that wraps onto the next rows is taken as one line, when the
+  rows run to the last column.
+- On the row where an `INPUT` prompt is, it starts after the prompt.
+
+**Things to know:**
+
+- Two rows that both happen to end in the last column are joined into one
+  line, because ENTER can't tell them apart from a wrapped line.
+- If the line already reaches the last column of its last row, CTRL + I
+  first opens a blank row below it, so nothing is pushed off the line.
+- Pressing CTRL alone no longer types `=` into the line. On the stock ROM it
+  does.
+
 ## New error messages
 
 | Error | When |
@@ -111,8 +155,8 @@ below.
 - **RAM block `$37` is used by this ROM** (physical `&H6E000`-`&H6FFFF`).
   A program or RAM disk that writes there crashes BASIC the next time it reads
   a number. Power off and on to recover.
-- **The constant RAM page.** This ROM uses `&HFE70`-`&HFED1` and
-  `&HFEE0`-`&HFEEB`, which the stock ROM left free.
+- **The constant RAM page.** This ROM uses `&HFE69`-`&HFE6A`,
+  `&HFE70`-`&HFEDC` and `&HFEE0`-`&HFEEC`, which the stock ROM left free.
 - **For machine code programmers:** routines called by address are at their
   stock addresses. The floating point routines and the variable and line
   lookups change the 6309's W register (E and F), so save it before calling

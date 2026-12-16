@@ -596,7 +596,7 @@ LA390           JSR         >RVEC12         ; HOOK INTO RAM
                 LDX         #LINBUF+1       ; INPUT LINE BUFFER
                 LDB         #1              ; ACCB CHAR COUNTER: SET TO 1 TO ALLOW A
 ; BACKSPACE AS FIRST CHARACTER
-LA39A           JSR         >LA171          ; GO GET A CHARACTER FROM CONSOLE IN
+LA39A           JSR         >SE.GATE        ; NEW: THROUGH THE SCREEN EDITOR (WAS JSR >LA171)
                 TST         CINBFL          ; GET CONSOLE IN BUFFER FLAG
                 BNE         LA3CC           ; BRANCH IF NO MORE CHARACTERS IN INPUT FILE
                 TST         DEVNUM          ; CHECK DEVICE NUMBER
@@ -2832,13 +2832,15 @@ LB385           STB         VARNAM+1        ; SAVE 2ND CHARACTER IN VARNAM+1
                 LBEQ        LEVARYV         ; BRANCH IF IT IS
                 JMP         VCLOOK          ; NEW: CACHED LOOKUP (WAS CLR ARYDIS; LDX VARTAB;
                 FCB         VARTAB          ; LDD VARNAM - THE SEARCH BELOW IS UNUSED)
-; NEW: LEAVE THE CODE BANK (BLOCK 6.7 AT $C000, SEE BNK.IN): PUT THE DISK ROM'S
-; BLOCK BACK, RESTORE CC (INTERRUPTS) AND B AS THE GATE IN SAVED THEM, AND GO ON
-; AT (BNK.RT).  IT IS HERE BECAUSE IT MUST BE OUTSIDE $C000-$DFFF.
-BNK.OUT         LDB         #BLOCK7.6
+; NEW: THE LINE INPUT'S CONSOLE IN (LA171) THROUGH THE SCREEN EDITOR (SEKEY) IN
+; THE CODE BANK: SAVE CC AND B, MASK INTERRUPTS, MAP BLOCK 6.7 IN AT $C000.  THE
+; BANK LEAVES BY BNK.OUT, WHICH IS NOW IN THE $FE PAGE (THE BOOT COPIES IT THERE).
+SE.GATE         JSR         >LA176          ; CONSOLE IN
+                PSHS        CC,B
+                ORCC        #$50
+                LDB         #BLOCK6.7
                 STB         >MMUREG+6       ; TASK 0, $C000
-                PULS        CC,B
-                JMP         [BNK.RT]
+                JMP         >SEKEY
                 FILL        $FF,$B3A2-*
 ; SET CARRY IF NOT UPPER CASE ALPHA
 LB3A2           CMPA        #'A'            ; CARRY SET IF < A
@@ -4306,7 +4308,7 @@ LBD86           JMP         >BNK.NUM        ; NEW: INTEGER FAST PATH IN THE CODE
 ; NEW: THIS ROM'S SIGNATURE, FOR PROGRAMS: PEEK(&HBD89) IS ASC("E"), THEN THE
 ; VERSION, MAJOR AND MINOR (THE STOCK ROM HAS $46,$D7,$45 HERE)
 ROMSIG          FCC         "E"
-                FCB         1,5
+                FCB         1,6
 ; THE OLD CODE: THE RIGHT DECIMAL COUNTER MINUS THE DECIMAL POINT FLAG (0 OR -1)
 LBD8C           PSHS        A               ; SAVE NEW DIGIT ON STACK
                 JSR         >LBB6A          ; MULTIPLY FPA0 BY 10

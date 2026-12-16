@@ -222,6 +222,10 @@ SC137           CLR         SAMREG+30       ; ENABLE ROM MODE
                 LDX         #INT.FLAG       ; DESTINATION FOR INTERRUPT VECTORS
                 LDB         #19             ; 6 INTERRUPT JUMP ADDRESSES * 3 BYTES/JUMP ADDRESS + VALIDITY FLAG
                 LBSR        MOVE.XY         ; COPY THE INTERRUPT JUMP VECTORS
+                LEAY        BNKOIMG,PCR     ; NEW: THE CODE BANK'S EXIT, INTO THE $FE PAGE
+                LDX         #BNK.OUT
+                LDB         #BNKOEND-BNKOIMG
+                LBSR        MOVE.XY
                 CLR         SAMREG+31       ; ENABLE THE RAM MODE
                 TST         ,S              ; WAS THE F1 KEY DEPRESSED?
                 BEQ         SC180           ; NO
@@ -448,6 +452,18 @@ INTIMAGE        FCB         $55             ; VALIDITY FLAG (INTERRUPT VECTORS V
                 LBRA        (INTIMAGE+1)-(INT.JUMP)+SWIVEC
                 LBRA        (INTIMAGE+1)-(INT.JUMP)+NMISHM ; NEW: NATIVE MODE SHIM, THEN NMIVEC
 
+; NEW: THE CODE BANK'S EXIT, COPIED TO BNK.OUT IN THE $FE PAGE BY THE BOOT (IT
+; MUST BE OUTSIDE $C000-$DFFF): PUT THE DISK ROM'S BLOCK BACK, RESTORE CC
+; (INTERRUPTS) AND B AS THE GATE SAVED THEM, AND GO ON AT (BNK.RT)
+BNKOIMG         LDB         #BLOCK7.6
+                STB         >MMUREG+6       ; TASK 0, $C000
+                PULS        CC,B
+                JMP         [BNK.RT]
+BNKOEND         EQU         *
+                IFNE        BNKOEND-BNKOIMG-11
+                ERROR       "BNK.OUT must be 11 bytes ($FED2-$FEDC)"
+                ENDC
+
 ENDMOVE         EQU         *               ; THE END OF THE DATA THAT'S COPIED TO RAM
 
 ; (THE AUTHORS' PICTURE AND UNUSED BYTES WERE HERE; REMOVED TO MAKE ROOM)
@@ -543,6 +559,464 @@ BNUM9C          BPL         BNUM9B          ; UNTIL BIT 31 IS SET
                 TFR         X,D
 BNUM9Z          STB         FP0EXP
                 RTS
+
+; -----------------------------------------------------------------------------
+; NEW: THE FULL SCREEN EDITOR.  BASIC'S LINE INPUT (LA39A) GETS EACH KEY THROUGH
+; SE.GATE, WHICH COMES HERE WITH THE KEY IN A AS LA176 GAVE IT; THE GATE SAVED
+; CC AND B (THE LINE INPUT'S CHARACTER COUNT, 1 + CHARACTERS IN THE BUFFER).
+; CTRL WITH AN ARROW STARTS SCREEN MODE.  IN SCREEN MODE THE ARROWS MOVE THE
+; CURSOR OVER THE SCREEN (UP AND DOWN WITH CTRL ONLY: UP ALONE IS STILL ^),
+; SHIFT+LEFT GOES TO THE START OF THE ROW, KEYS TYPE OVER WHAT IS THERE,
+; CTRL+I INSERTS A SPACE AND CTRL+D DELETES A CHARACTER, AND ENTER TAKES THE
+; LOGICAL LINE UNDER THE CURSOR AS THE LINE TYPED.  A LOGICAL LINE IS A RUN OF
+; ROWS JOINED WHERE A ROW'S LAST COLUMN IS NOT BLANK (A LONG LINE WRAPPED); ON
+; THE ROW WHERE THIS INPUT BEGAN IT STARTS WHERE THE INPUT DID, AFTER ANY
+; PROMPT.  BREAK AND CLEAR LEAVE SCREEN MODE AND DO WHAT THEY ALWAYS DO.
+; LEAVES THROUGH BNK.OUT: TO SE.GATE FOR ANOTHER KEY WHEN THIS ONE IS DONE
+; WITH, OR TO AN RTS TO HAND A KEY BACK TO THE LINE INPUT AS LA171 WOULD.
+SEKEY           PSHS        U,Y,X           ; STACK: W 0, X 2, Y 4, U 6, CC 8, B 9
+                PSHSW
+                CLR         SEHR            ; (NOTHING MAPPED YET)
+                LDB         DEVNUM          ; NOT THE SCREEN AND KEYBOARD: AS LA171
+                ORB         CINBFL
+                LBNE        SEPASS
+                LBSR        SEGEOM          ; THE SCREEN'S SHAPE, THE CURSOR'S PLACE
+                LDB         KEYBUF+4        ; IS CTRL DOWN (COLUMN 4, ROW 6), AS KEYIN
+                COMB                        ; LAST SAW IT? (READING THE KEYBOARD HERE
+                ANDB        #$C0            ; WOULD CLEAR THE PIA'S FIELD SYNC FLAG.)
+                CMPB        #$40            ; KEYIN STORES BIT 7 SET: CLEAR, THE MEMORY
+                TFR         CC,B            ; WAS NEVER SCANNED (ZERO FROM POWER ON, OR
+                ANDB        #$04            ; KEYS FED IN PAST KEYIN): NOT DOWN
+                STB         SECTF           ; NONZERO (Z) IF CTRL IS DOWN
+                TST         >SE.ON
+                BEQ         SEKEY1
+                LBSR        SEUNDR          ; SCREEN MODE: PUT BACK WHAT THE CURSOR COVERED
+SEKEY1          CMPA        #$BD            ; CTRL ALONE (KEYIN READS PAST CONTAB): NO KEY
+                BNE         SEKEY2
+                TST         SECTF
+                LBNE        SEAGN
+SEKEY2          ANDA        #$7F            ; AS LA171
+                TST         >SE.ON
+                BNE         SESCR
+                TST         SECTF           ; NOT IN SCREEN MODE: ONLY A CTRL+ARROW
+                LBEQ        SEPASS          ; STARTS IT
+                LBSR        SEARRW
+                LBNE        SEPASS
+; START SCREEN MODE
+                PSHS        A
+                INC         >SE.ON
+                LDB         #$60            ; WHAT THE CURSOR COVERS: A BLANK ON THE 32
+                TST         SEHR            ; COLUMN SCREEN, THE ATTRIBUTES WITHOUT THE
+                BEQ         SESTR1          ; UNDERLINE ON THE HI-RES ONE
+                LDB         >H.CRSATT
+SESTR1          STB         SEUND
+                LBSR        SEUNDR
+                LDB         10,S            ; THE INPUT BEGAN (COUNT - 1) CELLS BACK
+                DECB
+                LDA         SECS
+                MUL
+                PSHS        D
+                LDD         SEC
+                LBSR        SEADR
+                TFR         X,D
+                SUBD        ,S++
+                STD         SEBEG
+                PULS        A
+                BRA         SEMOVE
+; SCREEN MODE: A IS THE KEY
+SESCR           CMPA        #CR
+                LBEQ        SEENT
+                CMPA        #3              ; BREAK
+                LBEQ        SEBRK
+                CMPA        #$0C            ; CLEAR
+                LBEQ        SECLR
+                TST         SECTF
+                BEQ         SESCR2
+                BSR         SEARRW
+                BEQ         SEMOVE
+                TFR         A,B
+                ANDB        #$DF            ; UPPER CASE
+                CMPB        #'I'
+                LBEQ        SEINS
+                CMPB        #'D'
+                LBEQ        SEDEL
+SESCR2          CMPA        #$08            ; LEFT
+                BEQ         SELEFT
+                CMPA        #$09            ; RIGHT
+                BEQ         SERGHT
+                CMPA        #$15            ; SHIFT+LEFT
+                BEQ         SEHOME
+                CMPA        #$20            ; OTHER CONTROL KEYS (DOWN ALONE TOO): NOTHING
+                BLO         SEAGN
+                CMPA        #'z'+1          ; AS THE LINE INPUT TAKES
+                BHS         SEAGN
+                PSHS        A               ; TYPE IT OVER THE CELL, THEN MOVE RIGHT
+                LDD         SEC
+                LBSR        SEADR
+                PULS        A
+                LBSR        SEPUT
+                BRA         SERGHT
+; Z SET IF A IS AN ARROW KEY'S CODE
+SEARRW          CMPA        #$5E
+                BEQ         SEARR1
+                CMPA        #$0A
+                BEQ         SEARR1
+                CMPA        #$08
+                BEQ         SEARR1
+                CMPA        #$09
+SEARR1          RTS
+; MOVE THE CURSOR FOR AN ARROW
+SEMOVE          CMPA        #$5E
+                BEQ         SEUP
+                CMPA        #$0A
+                BEQ         SEDOWN
+                CMPA        #$08
+                BEQ         SELEFT
+SERGHT          LDD         SEC             ; A = COLUMN, B = ROW
+                INCA
+                CMPA        SECOLS
+                BLO         SESTO
+                INCB
+                CMPB        SEROWS
+                BHS         SEAGN           ; THE LAST CELL: STAY
+                CLRA
+                BRA         SESTO
+SELEFT          LDD         SEC
+                DECA
+                BPL         SESTO
+                DECB
+                BMI         SEAGN           ; THE FIRST CELL: STAY
+                LDA         SECOLS
+                DECA
+                BRA         SESTO
+SEUP            LDD         SEC
+                DECB
+                BMI         SEAGN
+                BRA         SESTO
+SEDOWN          LDD         SEC
+                INCB
+                CMPB        SEROWS
+                BHS         SEAGN
+                BRA         SESTO
+SEHOME          LDD         SEC
+                CLRA
+SESTO           STD         SEC
+                LBSR        SESETC
+; DONE WITH THIS KEY: SHOW THE CURSOR AND GET ANOTHER
+SEAGN           TST         >SE.ON
+                BEQ         SEAGN1
+                LBSR        SESHOW
+SEAGN1          LDX         #SE.GATE
+                BRA         SEOUT
+; CLEAR: LEAVE SCREEN MODE, THEN AS ALWAYS
+SECLR           CLR         >SE.ON
+; HAND THE KEY IN A BACK TO THE LINE INPUT
+SEPASS          ANDA        #$7F            ; AS LA171
+                LDX         #L8C36          ; AN RTS
+SEOUT           STX         >BNK.RT
+                TST         SEHR            ; PUT BASIC'S BLOCK BACK AT $2000
+                BEQ         SEOUT1
+                LDB         >IM.MMU+1
+                STB         >MMUREG+1
+SEOUT1          PULSW
+                PULS        X,Y,U
+                JMP         >BNK.OUT
+; ENTER: THE LOGICAL LINE UNDER THE CURSOR TO THE LINE BUFFER, ITS BLANKS AT
+; THE END LEFT OFF; THE CURSOR TO THE END OF ITS TEXT, WHERE BASIC'S CR GOES.
+; BREAK MOVES THE CURSOR THE SAME WAY (THE LINE IT LEAVES IN THE BUFFER IS NOT USED).
+SEBRK           LDA         #3
+                FCB         $8C             ; CMPX #: SKIP THE LDA
+SEENT           LDA         #CR
+                PSHS        A               ; (SAVED X IS NOW AT 3,S)
+                CLR         >SE.ON
+                LBSR        SELINE          ; ROWS SELS TO SELE
+                CLRA
+                LDB         SELE
+                INCB
+                LBSR        SEADR
+                STX         SEEND           ; THE CELL AFTER THE LINE
+                CLRA
+                LDB         SELS
+                LBSR        SEADR           ; THE LINE'S FIRST CELL...
+                CMPX        SEBEG
+                BHS         SEENT1
+                LDD         SEBEG           ; ...OR WHERE THIS INPUT BEGAN, IF THAT
+                CMPD        SEEND           ; IS IN THE LINE
+                BHS         SEENT1
+                LDX         SEBEG
+SEENT1          STX         SETXT           ; THE CELL AFTER THE TEXT
+                LDU         #LINBUF+1
+                LDY         #LINBUF+1       ; THE BUFFER AFTER THE TEXT
+SEENT2          CMPX        SEEND
+                BHS         SEENT3
+                CMPU        #LINBUF+1+LBUFMX
+                BHS         SEENT3
+                LBSR        SEGET
+                STA         ,U+
+                LDB         SECS
+                ABX
+                CMPA        #SPACE
+                BEQ         SEENT2
+                TFR         U,Y
+                STX         SETXT
+                BRA         SEENT2
+SEENT3          STY         3,S             ; X FOR THE LINE INPUT: THE END OF THE LINE
+                CLRA                        ; THE CURSOR AFTER THE TEXT, BUT ON THE SCREEN
+                LDB         SEROWS
+                LBSR        SEADR
+                CMPX        SETXT
+                BHI         SEENT4
+                LDX         SETXT
+                LDB         SECS
+                NEGB
+                LEAX        B,X
+                STX         SETXT
+SEENT4          LDX         SETXT
+                LBSR        SEPOS
+                LBSR        SESETC
+                PULS        A
+                LBRA        SEPASS
+; CTRL+I: INSERT A SPACE AT THE CURSOR, MOVING THE REST OF THE LOGICAL LINE
+; RIGHT.  IF ITS LAST CELL IS NOT BLANK, A BLANK ROW IS OPENED AFTER IT FIRST
+; (THE ROWS BELOW MOVE DOWN, THE LAST ONE IS LOST); ON THE LAST ROW IT IS LOST.
+SEINS           LBSR        SELINE
+                LDA         SECOLS
+                DECA
+                LDB         SELE
+                LBSR        SEADR
+                LBSR        SEGET
+                CMPA        #SPACE
+                BEQ         SEINS2          ; ROOM IN THE LINE
+                LDB         SELE
+                INCB
+                CMPB        SEROWS
+                BHS         SEINS2          ; THE LAST ROW
+                STB         SELE            ; THE LINE GAINS THE NEXT ROW, MOVED DOWN
+                CLRA
+                LDB         SEROWS
+                LBSR        SEADR
+                LEAY        -1,X            ; THE SCREEN'S LAST BYTE
+                CLRA
+                LDB         SEROWS
+                DECB
+                LBSR        SEADR
+                LEAU        -1,X            ; THE LAST BYTE OF THE ROW ABOVE THE LAST
+                PSHS        X               ; THE LAST ROW
+                CLRA
+                LDB         SELE
+                LBSR        SEADR           ; THE NEW ROW
+                LDD         ,S++
+                SUBR        X,D             ; BYTES FROM IT TO THE LAST ROW
+                TFR         D,W
+                TFM         U-,Y-
+                LDB         SECOLS          ; BLANK IT
+SEINS1          PSHS        B
+                LDA         #SPACE
+                LBSR        SEPUT
+                LDB         SECS
+                ABX
+                PULS        B
+                DECB
+                BNE         SEINS1
+SEINS2          CLRA                        ; MOVE THE CURSOR'S CELL TO THE LINE'S END
+                LDB         SELE            ; RIGHT ONE CELL
+                INCB
+                LBSR        SEADR
+                LEAY        -1,X            ; THE LINE'S LAST BYTE
+                LDB         SECS
+                NEGB
+                LEAU        B,Y             ; THE ONE A CELL BEFORE IT
+                LDD         SEC
+                LBSR        SEADR           ; THE CURSOR'S CELL
+                TFR         U,D
+                SUBR        X,D
+                INCD                        ; BYTES FROM THE CURSOR TO THE LAST CELL
+                TFR         D,W
+                TFM         U-,Y-
+                LDA         #SPACE
+                LBSR        SEPUT
+                LBRA        SEAGN
+; CTRL+D: DELETE THE CHARACTER AT THE CURSOR, MOVING THE REST OF THE LOGICAL
+; LINE LEFT, A BLANK INTO ITS LAST CELL
+SEDEL           LBSR        SELINE
+                CLRA
+                LDB         SELE
+                INCB
+                LBSR        SEADR
+                PSHS        X               ; THE CELL AFTER THE LINE
+                LDD         SEC
+                LBSR        SEADR           ; THE CURSOR'S CELL
+                TFR         X,Y
+                LDB         SECS
+                LEAU        B,X             ; THE NEXT
+                LDD         ,S
+                SUBR        U,D
+                TFR         D,W
+                TFM         U+,Y+
+                PULS        X
+                LDB         SECS
+                NEGB
+                LEAX        B,X             ; THE LAST CELL
+                LDA         #SPACE
+                LBSR        SEPUT
+                LBRA        SEAGN
+; THE LOGICAL LINE AT THE CURSOR'S ROW: ROWS SELS TO SELE
+SELINE          LDB         SER
+SELIN1          STB         SELS
+                BEQ         SELIN2
+                DECB
+                PSHS        B
+                BSR         SEFULL
+                PULS        B
+                BNE         SELIN1          ; THE ROW ABOVE RUNS INTO THIS ONE
+SELIN2          LDB         SER
+SELIN3          STB         SELE
+                PSHS        B
+                BSR         SEFULL
+                PULS        B
+                BEQ         SELIN4
+                INCB                        ; THIS ROW RUNS INTO THE NEXT
+                CMPB        SEROWS
+                BLO         SELIN3
+SELIN4          RTS
+; Z CLEAR IF ROW B'S LAST COLUMN IS NOT BLANK
+SEFULL          LDA         SECOLS
+                DECA
+                BSR         SEADR
+                LBSR        SEGET
+                CMPA        #SPACE
+                RTS
+; THE SCREEN: 32 COLUMNS AT VIDRAM, OR THE HI-RES ONE (MAPPED IN AT $2000), AND
+; THE CURSOR'S COLUMN AND ROW
+SEGEOM          PSHS        A
+                LDB         HRWIDTH
+                BNE         SEGEO1
+                LDB         #32             ; 32 COLUMNS, 16 ROWS
+                STB         SECOLS
+                LDB         #16
+                STB         SEROWS
+                LDB         #1
+                STB         SECS
+                LDX         #VIDRAM
+                STX         SEBASE
+                LDX         CURPOS
+                BRA         SEGEO2
+SEGEO1          COM         SEHR
+                LDB         #BLOCK6.6
+                STB         >MMUREG+1
+                LDB         >H.COLUMN
+                STB         SECOLS
+                LDB         #ROWMAX
+                STB         SEROWS
+                LDB         #2
+                STB         SECS
+                LDX         #HRESSCRN
+                STX         SEBASE
+                LDX         >H.CRSLOC
+SEGEO2          BSR         SEPOS
+                PULS        A,PC
+; THE COLUMN AND ROW OF THE CELL AT X TO SEC AND SER
+SEPOS           TFR         X,D
+                SUBD        SEBASE
+                TST         SEHR
+                BEQ         SEPOS1
+                LSRD
+SEPOS1          DIVD        SECOLS          ; B = ROW, A = COLUMN
+                STD         SEC
+                RTS
+; X = THE CELL AT COLUMN A, ROW B
+SEADR           PSHS        A
+                LDA         SECOLS
+                MUL
+                ADDB        ,S+
+                ADCA        #0
+                TST         SEHR
+                BEQ         SEADR1
+                LSLD
+SEADR1          ADDD        SEBASE
+                TFR         D,X
+                RTS
+; THE CURSOR TO COLUMN SEC, ROW SER
+SESETC          LDD         SEC
+                BSR         SEADR
+                TST         SEHR
+                BNE         SESET1
+                STX         CURPOS
+                RTS
+SESET1          STX         >H.CRSLOC
+                LDD         SEC
+                STD         >H.CURSX        ; AND H.CURSY
+                RTS
+; X = THE BYTE AT THE CURSOR THAT THE BLINKING CHANGES: THE CHARACTER ON THE
+; 32 COLUMN SCREEN, THE ATTRIBUTES ON THE HI-RES ONE
+SECUR           LDX         CURPOS
+                TST         SEHR
+                BEQ         SECUR1
+                LDX         >H.CRSLOC
+                LEAX        1,X
+SECUR1          RTS
+; PUT BACK THE BYTE THE CURSOR COVERS
+SEUNDR          BSR         SECUR
+                LDB         SEUND
+                STB         ,X
+                RTS
+; KEEP THE BYTE THE CURSOR WILL COVER; UNDERLINE IT ON THE HI-RES SCREEN
+SESHOW          BSR         SECUR
+                LDB         ,X
+                STB         SEUND
+                TST         SEHR
+                BEQ         SESHO1
+                ORB         #$40
+                STB         ,X
+SESHO1          RTS
+; A = THE CHARACTER IN THE CELL AT X, IN ASCII (BLANK FOR GRAPHICS)
+SEGET           LDA         ,X
+                TST         SEHR
+                BNE         SEGET2
+                CMPA        #$80            ; GRAPHICS
+                BHS         SEGET3
+                CMPA        #$60            ; $60-$7F: SPACE TO ?
+                BLO         SEGET1
+                SUBA        #$40
+                RTS
+SEGET1          CMPA        #$20            ; $00-$1F: LOWER CASE (SHOWN INVERSE)
+                BHS         SEGET4
+                ADDA        #$60
+                RTS
+SEGET2          ANDA        #$7F
+                CMPA        #SPACE
+                BHS         SEGET4
+SEGET3          LDA         #SPACE
+SEGET4          RTS
+; PUT THE CHARACTER IN A (SPACE TO z) IN THE CELL AT X, AS LA30E AND ALINK22 DO
+SEPUT           TST         SEHR
+                BNE         SEPUT3
+                CMPA        #$40
+                BLO         SEPUT1
+                CMPA        #$60
+                BLO         SEPUT2
+                ANDA        #$DF
+SEPUT1          EORA        #$40
+SEPUT2          STA         ,X
+                RTS
+SEPUT3          LDB         >H.CRSATT
+                STD         ,X
+                RTS
+; THE SCREEN EDITOR'S VARIABLES (THE CODE BANK IS RAM)
+SEHR            FCB         0               ; $FF: THE HI-RES SCREEN
+SECTF           FCB         0               ; NONZERO: CTRL IS DOWN
+SECOLS          FCB         0               ; COLUMNS
+SEROWS          FCB         0               ; ROWS
+SECS            FCB         0               ; BYTES IN A CELL
+SEBASE          FDB         0               ; THE SCREEN'S FIRST CELL
+SEC             FCB         0               ; THE CURSOR'S COLUMN
+SER             FCB         0               ; AND ROW
+SELS            FCB         0               ; THE LOGICAL LINE'S FIRST ROW
+SELE            FCB         0               ; AND LAST
+SEEND           FDB         0               ; THE CELL AFTER IT
+SETXT           FDB         0               ; THE CELL AFTER ITS TEXT
+SEBEG           FDB         0               ; THE CELL WHERE THIS INPUT BEGAN
+SEUND           FCB         0               ; THE BYTE THE CURSOR COVERS
 
 ; THE RESIDENT CODE MUST START AT $E000: PAD THE BOOT-ONLY PART UP TO IT
                 IFGT        *-$E000
@@ -946,7 +1420,7 @@ DSKMSG          FCC         "UNDER LICENSE FROM MICROSOFT"
                 FCB         $0D
 MWAREMS         FCC         "AND MICROWARE SYSTEMS CORP."
                 FCB         $0D
-                FCC         "ENHANCED FOR THE 6309 V1.5"
+                FCC         "ENHANCED FOR THE 6309 V1.6"
 SE313           FCB         $0D,$0D,$00
 ; LINE PRINTER (BIT BANGER) OUTPUT (REPLACES LA2BF'S PSHS AND ORCC)
 PRNTW           LBSR        SLOWDN
@@ -3688,15 +4162,16 @@ SPDCLR          PSHS        CC,A
                 STA         >SPD.CAS
                 STA         >SPD.EMU
                 STA         >SPD.CAP
+                STA         >SE.ON          ; AND THE SCREEN EDITOR'S SCREEN MODE
                 BRA         SPDST1
 ; NO FASTER THAN FAST UNTIL THE MATCHING CAPOFF: DISK BASIC'S FLOPPY CODE TIMES
 ; THE 1793 CONTROLLER WITH INSTRUCTIONS AND FAILS AT TURBO SPEED
 CAPON           PSHS        CC,A
                 INC         >SPD.CAP
-                LBRA        SPDST1
+                BRA         SPDST1
 CAPOFF          PSHS        CC,A
                 TST         >SPD.CAP
-                LBEQ        SPDST1
+                BEQ         SPDST1
                 DEC         >SPD.CAP
                 LBRA        SPDST1
 ; DSKCON, WHEN IT IS DISK BASIC'S (SEE DSKPAT): REPLACES ITS FIRST TWO INSTRUCTIONS
@@ -4200,6 +4675,8 @@ SPD.EMU         EQU         $FEE7           ; NESTED FOREIGN CODE CALLS IN PROGR
 SPD.CAP         EQU         $FEE8           ; NESTED DISK I/O: NO FASTER THAN FAST, EMULATION MODE
 SPD.DSK         EQU         $FEE9           ; 2 BYTES: DSKCON+4, WHEN DSKPAT PATCHED DSKCON
 KEY.OK          EQU         $FEEB           ; NONZERO: KEYIN FOUND NO KEY DOWN AND THE KEY MEMORY CLEAR
+SE.ON           EQU         $FEEC           ; NONZERO: THE SCREEN EDITOR IS IN SCREEN MODE
+BNK.OUT         EQU         $FED2           ; 11 BYTES: LEAVE THE CODE BANK (A COPY OF BNKOIMG)
 VC.TAB          EQU         $FE70           ; 64 BYTES: VARIABLE CACHE, 16 x (NAME, VALUE ADDRESS)
 VC.VT           EQU         $FEB0           ; 2 BYTES: VARTAB WHEN THE CACHE WAS EMPTIED
 LN.TAB          EQU         $FEB2           ; 32 BYTES: LINE CACHE, 8 x (LINE NUMBER, LINE ADDRESS)

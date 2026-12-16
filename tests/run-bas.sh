@@ -12,6 +12,7 @@
 #   ROM    32K CoCo 3 ROM image to use instead of the stock one
 #   SNAP   keep the snapshot in this file (for hscreen.py)
 #   TIMEOUT  seconds before giving up (default 300)
+#   OKTRAP   0: the program may stop at the OK prompt and go on (typed keys)
 set -e
 prog=$1; shift
 dir=$(dirname "$0")
@@ -35,11 +36,12 @@ set -- -c /dev/null -rompath "$HOME/.xroar/roms" -machine coco3h -machine-opt be
 [ -n "$ROM" ] && set -- "$@" -extbas "$(realpath "$ROM")" -machine-opt romsyms=coco3
 # Mark RAM with "BASE" at $7000, so readsnap.py can find RAM in the snapshot.
 base='CLEAR200,\&H6FFF:POKE\&H7000,66:POKE\&H7001,65:POKE\&H7002,83:POKE\&H7003,69:'
+oktrap='-trap pc=0xac76 -trap-range 2- -trap-snap '"$snap"' -trap-timeout 1'
+[ "${OKTRAP:-1}" = 0 ] && oktrap=
 # Traps: the program's end at $7FF0, or BASIC's OK prompt ($AC76) after the
 # one at boot, which means it stopped on an error.
 timeout ${TIMEOUT:-300} "${XROAR:-xroar}" "$@" -no-ratelimit -ui null -vo null -ao null \
 	-load-text "$prog" -type "${base}${pre}RUN\r" \
 	-trap pc=0x7ff0 -trap-snap "$snap" -trap-timeout 1 \
-	-trap pc=0xac76 -trap-range 2- -trap-snap "$snap" -trap-timeout 1 \
-	>/dev/null 2>&1 || true
+	$oktrap >/dev/null 2>&1 || true
 python3 -I "$dir/readsnap.py" "$snap"

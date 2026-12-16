@@ -42,6 +42,10 @@ check "numparse" "14365" "$(ROM=$rom "$dir/run-bas.sh" "$dir/numparse.bas")"  # 
 # A program's own copy of stock PLAY, in native mode (its timer reads the IRQ frame)
 check "play native" "PLAYED" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/playnative.bas")"
 check "play native turbo" "PLAYED" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/playnative.bas" -machine-opt gimez)"
+# The full screen editor in 32, 40 and 80 columns, then on a program line at the
+# OK prompt (so the OK prompt is no error here)
+check "screen editor" "$(cat "$res/screenedit.txt")" "$(OKTRAP=0 SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/screenedit.bas")"
+check "screen editor slow" "$(cat "$res/screenedit.txt")" "$(OKTRAP=0 ROM=$rom "$dir/run-bas.sh" "$dir/screenedit.bas")"
 keys="65 - - 65 255 - 98 66 - 66 94 13 64 66 - - BRK"  # the stock ROM's result
 check "keys" "$keys" "$(ROM=$rom "$dir/run-bas.sh" "$dir/keys.bas")"
 check "keys turbo" "$keys" "$(SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/keys.bas" -machine-opt gimez)"
