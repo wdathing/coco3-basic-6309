@@ -706,6 +706,19 @@ SESTO           STD         SEC
 SEAGN           TST         >SE.ON
                 BEQ         SEAGN1
                 LBSR        SESHOW
+; IN SCREEN MODE THE NEXT KEY COMES STRAIGHT FROM THE KEYBOARD (LA1B1: BLINK THE
+; CURSOR, WAIT FOR A KEY), PAST CONSOLE IN'S RAM HOOK: HDB-DOS'S FLEXIKEY, ON THAT
+; HOOK, TURNS RIGHT INTO A CHARACTER OF THE LAST LINE AND SWALLOWS DOWN.  LA1B1
+; RETURNS TO SE.GKEY, PUT ON THE STACK UNDER THE SAVED CC AND B.
+                LEAS        -2,S            ; MOVE THE FRAME (W, X, Y, U, CC, B) DOWN
+                LDW         #10
+                LEAX        2,S
+                TFR         S,Y
+                TFM         X+,Y+
+                LDD         #SE.GKEY
+                STD         10,S
+                LDX         #LA1B1
+                BRA         SEOUT
 SEAGN1          LDX         #SE.GATE
                 BRA         SEOUT
 ; CLEAR: LEAVE SCREEN MODE, THEN AS ALWAYS
@@ -1420,7 +1433,7 @@ DSKMSG          FCC         "UNDER LICENSE FROM MICROSOFT"
                 FCB         $0D
 MWAREMS         FCC         "AND MICROWARE SYSTEMS CORP."
                 FCB         $0D
-                FCC         "ENHANCED FOR THE 6309 V1.6"
+                FCC         "ENHANCED FOR THE 6309 V1.7"
 SE313           FCB         $0D,$0D,$00
 ; LINE PRINTER (BIT BANGER) OUTPUT (REPLACES LA2BF'S PSHS AND ORCC)
 PRNTW           LBSR        SLOWDN

@@ -55,5 +55,7 @@ for cart in ${DWCARTS:-$HOME/toolshed/hdbdos/hdbdw3bc3.rom $HOME/Workspace/fujid
 	out=$("$dir/dw.sh" "$cart" "$rom" -machine-opt gimez)
 	if [ "$out" = SKIP ]; then echo "skip  dw $(basename "$cart") (no DriveWire server)"; continue; fi
 	check "dw $(basename "$cart") turbo" "BADS 0 OK 2 2 0 0 2 1 1 0" "$out"
+	# The screen editor with the DOS's console in hook (HDB-DOS's FlexiKey takes RIGHT and DOWN)
+	check "screen editor $(basename "$cart")" "$(cat "$res/screenedit.txt")" "$(OKTRAP=0 SPEED=boot ROM=$rom "$dir/run-bas.sh" "$dir/screenedit.bas" -machine-opt gimez -cart-type rsdos -cart-rom "$(realpath "$cart")" -cart-becker)"
 done
 exit $fail

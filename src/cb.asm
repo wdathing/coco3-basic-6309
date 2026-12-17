@@ -2836,7 +2836,7 @@ LB385           STB         VARNAM+1        ; SAVE 2ND CHARACTER IN VARNAM+1
 ; THE CODE BANK: SAVE CC AND B, MASK INTERRUPTS, MAP BLOCK 6.7 IN AT $C000.  THE
 ; BANK LEAVES BY BNK.OUT, WHICH IS NOW IN THE $FE PAGE (THE BOOT COPIES IT THERE).
 SE.GATE         JSR         >LA176          ; CONSOLE IN
-                PSHS        CC,B
+SE.GKEY         PSHS        CC,B            ; (SCREEN MODE'S KEYS, PAST RVEC4, COME HERE)
                 ORCC        #$50
                 LDB         #BLOCK6.7
                 STB         >MMUREG+6       ; TASK 0, $C000
@@ -4308,7 +4308,7 @@ LBD86           JMP         >BNK.NUM        ; NEW: INTEGER FAST PATH IN THE CODE
 ; NEW: THIS ROM'S SIGNATURE, FOR PROGRAMS: PEEK(&HBD89) IS ASC("E"), THEN THE
 ; VERSION, MAJOR AND MINOR (THE STOCK ROM HAS $46,$D7,$45 HERE)
 ROMSIG          FCC         "E"
-                FCB         1,6
+                FCB         1,7
 ; THE OLD CODE: THE RIGHT DECIMAL COUNTER MINUS THE DECIMAL POINT FLAG (0 OR -1)
 LBD8C           PSHS        A               ; SAVE NEW DIGIT ON STACK
                 JSR         >LBB6A          ; MULTIPLY FPA0 BY 10

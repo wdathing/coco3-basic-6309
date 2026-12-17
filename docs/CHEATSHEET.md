@@ -1,11 +1,11 @@
 # Enhanced 6309 BASIC for the CoCo 3: cheat sheet
 
-Version 1.6. Everything in stock CoCo 3 BASIC works as before. This sheet
+Version 1.7. Everything in stock CoCo 3 BASIC works as before. This sheet
 covers only what is new or different.
 
 ## Is it running?
 
-At power-on the banner ends with `ENHANCED FOR THE 6309 V1.6`.
+At power-on the banner ends with `ENHANCED FOR THE 6309 V1.7`.
 
 From a program:
 
@@ -127,6 +127,11 @@ typed it.
   first opens a blank row below it, so nothing is pushed off the line.
 - Pressing CTRL alone no longer types `=` into the line. On the stock ROM it
   does.
+- With HDB-DOS, start screen mode with CTRL+↑ or CTRL+←. HDB-DOS includes
+  FlexiKey, which uses → to recall the last line you typed, one character at a
+  time, and uses ↓ to skip one of those characters. Until you are in screen
+  mode, FlexiKey gets CTRL+→ and CTRL+↓ first. Once you are in screen mode,
+  every arrow moves the cursor. Outside screen mode, FlexiKey works as before.
 
 ## New error messages
 
