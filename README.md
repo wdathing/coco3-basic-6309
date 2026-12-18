@@ -17,7 +17,7 @@ This needs [lwasm](http://lwtools.projects.l-w.ca). It writes
 
 ## What is different
 
-For a one-page summary for users, see [docs/CHEATSHEET.md](docs/CHEATSHEET.md).
+For users: the [manual](docs/MANUAL.md), and a one-page [cheat sheet](docs/CHEATSHEET.md).
 
 **Speed.** At power-on the ROM switches to the fastest speed the machine has:
 turbo on a GIME-Z, otherwise double speed. It runs the 6309 in native mode.
