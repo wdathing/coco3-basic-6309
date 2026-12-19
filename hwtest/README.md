@@ -52,8 +52,8 @@ Look at the screen as it draws. In TEXT, a failure's own message lands on
 the screen being checked, so only the first failure there counts.
 
 Things a person has to judge, such as sound and the picture itself, are
-outside these tests. For speed, the disk also carries the benchmark:
-`RUN"BENCH"` (see `bench/README.md`).
+outside these tests. For speed, the disk also carries both benchmarks,
+`RUN"BENCH"` and Ahl's `RUN"AHL"` (see `bench/README.md`).
 
 ## Known differences
 

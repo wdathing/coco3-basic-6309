@@ -39,8 +39,9 @@ decb dskini "$dir/HWTEST-new.DSK"
 for f in test record runner; do
 	decb copy -0 -a -l "$dir/$f.bas" "$dir/HWTEST-new.DSK,$(echo $f | tr a-z A-Z).BAS"
 done
-# The benchmark too, for speed: RUN"BENCH" (see bench/README.md).
+# The benchmarks too, for speed: RUN"BENCH" and RUN"AHL" (see bench/README.md).
 decb copy -0 -a -l "$dir/../bench/bench.bas" "$dir/HWTEST-new.DSK,BENCH.BAS"
+decb copy -0 -a -l "$dir/../bench/ahl.bas" "$dir/HWTEST-new.DSK,AHL.BAS"
 decb copy -2 -b "$dir/../bench/DETECT.BIN" "$dir/HWTEST-new.DSK,DETECT.BIN"
 for t in $tests; do
 	cat "$dir/$t.bas" "$dir/lib.bas" > "$tmp/$t.bas"

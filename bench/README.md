@@ -23,8 +23,29 @@ speed (XRoar). The screen shows them, and each run is appended to
 stops `TIMER`, on the stock ROM as well. Times are in 1/60 s steps, so
 results under a second at turbo are only good to a few percent.
 
+## Ahl's benchmark
+
+`RUN"AHL"` runs David Ahl's simple benchmark from Creative Computing
+(November 1983) as published, with a timer added. It prints the accuracy
+and randomness figures, then the time. On a CoCo, `RND(0)` is the right
+call, as the listing uses, because Color BASIC's `RND(1)` is always 1. The
+time assumes 60 Hz: on a PAL machine, multiply it by 1.2.
+
+In XRoar, both ROMs print accuracy 5.96284867E-04 and randomness 7.3876276,
+so the two are bit for bit the same. The times:
+
+| ROM and speed | Seconds | vs stock at normal speed |
+|---|---|---|
+| Stock CoCo 3, normal | 140.7 | 1x |
+| Stock CoCo 3, double | 70.1 | 2.0x |
+| Stock CoCo 3, GIME-Z turbo | 43.8 | 3.2x |
+| 6309 BASIC, normal | 54.4 | 2.6x |
+| 6309 BASIC, double | 27.0 | 5.2x |
+| 6309 BASIC, GIME-Z turbo | 16.8 | 8.4x |
+
 ## Automatic runs
 
 `POKE&H7E80,65` before `RUN"BENCH"` skips the label prompt and the key
 pauses, and ends with a jump to `$7FF0`. `runbench.sh [ROM] [xroar options]`
 uses this in XRoar and prints the screens and `RESULTS.TXT`.
+`RUN"AHL"` after the same `POKE` ends with that jump too.

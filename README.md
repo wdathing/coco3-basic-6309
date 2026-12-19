@@ -148,7 +148,9 @@ compare its figures with the table's last two columns: about 4.2x overall at
 double speed, and about 6.7x at turbo on a GIME-Z. Those figures come from
 XRoar, so a real machine may differ somewhat. Times are in 1/60 s steps, so
 short tests at turbo are only good to a few percent. Each run is appended to
-`RESULTS.TXT` on the disk. See [bench/README.md](bench/README.md).
+`RESULTS.TXT` on the disk. The disk also carries Ahl's benchmark from
+Creative Computing, `RUN"AHL"`, which runs about 2.6x faster than on a
+stock ROM at the same clock. See [bench/README.md](bench/README.md).
 
 **Correctness: `hwtest/HWTEST.DSK`, `RUN"TEST"`.** It runs 11 programs, about
 500 checks, covering arithmetic, maths functions, strings, program flow,
@@ -156,7 +158,7 @@ errors, arrays, `PRINT USING`, disk files, text screens and both kinds of
 graphics. It compares every result with the stock ROM's, and should end with
 `ALL PASSED`. The summary is also written to `TESTLOG.TXT` on the disk.
 `RUN"FLOW"` and the like run one test alone and show each failure. The disk
-carries the benchmark as well. See [hwtest/README.md](hwtest/README.md).
+carries both benchmarks as well. See [hwtest/README.md](hwtest/README.md).
 
 ---
 
