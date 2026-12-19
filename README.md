@@ -7,6 +7,11 @@ Disk BASIC, HDB-DOS and FujiNet's FujiDOS all plug in as usual.
 
 The current version is 1.7. It is a work in progress.
 
+To keep the stock ROM and choose between them at power-on, put both on a
+[One ROM](https://onerom.org) and boot through
+[coco-grub](https://github.com/wdathing/coco-grub), a boot menu that can also
+pair this ROM with HDB-DOS or FujiDOS over a FujiNet.
+
 ## Building
 
     cd src
