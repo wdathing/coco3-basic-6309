@@ -5,7 +5,7 @@
 one 32K image for the motherboard EPROM. Bring your own disk controller:
 Disk BASIC, HDB-DOS and FujiNet's FujiDOS all plug in as usual.
 
-It is a work in progress.
+The current version is 1.7. It is a work in progress.
 
 ## Building
 
@@ -129,6 +129,29 @@ The overall figure is the geometric mean.
 
 It needs an [XRoar](https://www.6809.org.uk/xroar/) built with GIME-Z
 emulation and a few test-only registers. That build isn't published yet.
+
+### On a real CoCo 3
+
+Two disks check the ROM on a real CoCo 3, under Disk BASIC, HDB-DOS or
+FujiDOS. First check that this ROM is running: the last line of the
+power-on banner is `ENHANCED FOR THE 6309 V1.7`.
+
+**Speed: `bench/BENCH.DSK`, `RUN"BENCH"`.** It reports the ROM, the CPU and
+its mode, the clock, the RAM and the DOS. Then it times 21 of the tests in
+the table above, and shows each against a stock CoCo 3 at normal speed. So
+compare its figures with the table's last two columns: about 4.2x overall at
+double speed, and about 6.7x at turbo on a GIME-Z. Those figures come from
+XRoar, so a real machine may differ somewhat. Times are in 1/60 s steps, so
+short tests at turbo are only good to a few percent. Each run is appended to
+`RESULTS.TXT` on the disk. See [bench/README.md](bench/README.md).
+
+**Correctness: `hwtest/HWTEST.DSK`, `RUN"TEST"`.** It runs 11 programs, about
+500 checks, covering arithmetic, maths functions, strings, program flow,
+errors, arrays, `PRINT USING`, disk files, text screens and both kinds of
+graphics. It compares every result with the stock ROM's, and should end with
+`ALL PASSED`. The summary is also written to `TESTLOG.TXT` on the disk.
+`RUN"FLOW"` and the like run one test alone and show each failure. The disk
+carries the benchmark as well. See [hwtest/README.md](hwtest/README.md).
 
 ---
 
